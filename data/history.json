@@ -1,13 +1,9 @@
 {
-  "styleCursor": 12,
+  "styleCursor": 13,
   "styleBag": [],
   "lastStyleId": "tall-tale",
-  "lastGenre": "workplace",
+  "lastGenre": "unexpected-kindness",
   "genreBag": [
-    "clever-problem-solving",
-    "friendship",
-    "family",
-    "unexpected-kindness",
     "suspense",
     "mystery"
   ],
@@ -27,7 +23,8 @@
     "vp-722e50aa27",
     "mm-5caad091daaf",
     "mm-1a1fe12f0f39",
-    "mm-e16924a2e714"
+    "mm-e16924a2e714",
+    "mm-a3fa9a2eae3d"
   ],
   "usedTitles": [
     "The Con Man Who Sold the Eiffel Tower Twice",
@@ -44,7 +41,8 @@
     "Why You Can't Tickle Yourself",
     "The Wrong Painting Worth Millions",
     "The Infinite Hammer Glitch",
-    "The Ski-Lodge Cocoa Catastrophe"
+    "The Ski-Lodge Cocoa Catastrophe",
+    "The Stolen Cartography Mystery"
   ],
   "storyMemory": [
     {
@@ -117,6 +115,38 @@
       "fingerprint": "ski lodge cafe hot chocolate barista mistake winter humor",
       "style": "tall-tale",
       "createdAt": "2026-11-29T03:44:09.732Z"
+    },
+    {
+      "id": "mm-a3fa9a2eae3d",
+      "title": "The Stolen Cartography Mystery",
+      "opening": "Why are you drawing pencil lines on that rare map?",
+      "openingScene": "sunset",
+      "scenesUsed": [
+        "sunset",
+        "street",
+        "office",
+        "gallery",
+        "meadow"
+      ],
+      "genre": "unexpected-kindness",
+      "summary": "Sienna accuses Layla of vandalizing priceless historical maps in the city archive, only to discover a secret act of preservation protecting hidden messages.",
+      "characters": [
+        "Sienna (Chief Archivist)",
+        "Layla (Restoration Intern)"
+      ],
+      "setting": "city library rare-map archive",
+      "conflict": "An archivist mistakes a coworker's meticulous restoration work for deliberate destruction.",
+      "events": [
+        "Sienna discovers markings on an antique map.",
+        "Layla defends her actions with quiet urgency.",
+        "The archive lights reveal a hidden pattern.",
+        "The true nature of the repair is uncovered."
+      ],
+      "twist": "The pencil marks were actually braille translations for blind visitors to read the antique topography.",
+      "ending": "Sienna helps Layla finish labeling every single historical atlas in the collection.",
+      "fingerprint": "archive maps braille restoration kindness library secrets",
+      "style": "tall-tale",
+      "createdAt": "2026-11-29T15:05:17.215Z"
     }
   ]
 }
