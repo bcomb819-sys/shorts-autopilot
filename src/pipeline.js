@@ -8,6 +8,7 @@ import { addLog, getJob, getState, markStoryUsed, nextStyleId, upsertJob } from 
 import { generateUniqueStory } from './story-engine.js';
 import { generateThumbnails } from './thumbnail.js';
 import { sendUploadNotification } from './notify.js';
+import { renderStudioV6Short } from './studio-v6-renderer.js';
 import { isYouTubeConnected, uploadShort } from './youtube.js';
 
 function runCmd(bin, args, { cwd, env = {}, timeoutMs = 420_000 } = {}) {
@@ -74,128 +75,158 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
     });
     addLog('INFO', `Story ready (${generatedBy}, ${story.genre || chosenStyle}, ${story.wordCount || '?'}w): "${story.title}"`, jobId);
 
-    // 2. Scaffold style example into project directory
-    const exampleSrc = path.join(SKILL_DIR, 'styles', story.style, 'example');
-    if (!fs.existsSync(exampleSrc)) throw new Error(`Skill style folder not found: ${exampleSrc}`);
-    copyDir(exampleSrc, projDir);
-    fs.mkdirSync(path.join(projDir, 'renders'), { recursive: true });
-    fs.mkdirSync(path.join(projDir, 'review'), { recursive: true });
-    ['narration.wav', 'mix.wav', 'lines.json', 'words.json', 'words.txt', 'cues.json'].forEach((f) => {
-      try { fs.rmSync(path.join(projDir, 'data', f), { force: true }); } catch {}
-    });
+    const useDraft = draft !== null ? draft : Boolean(st.settings.draftMode);
+    let rawVideoPath = path.join(projDir, 'renders', 'video.mp4');
+    let coverPath = '';
+    let thumbPath = '';
+    let rawDur = 60;
+    let targetFps = 30;
 
-    // 3. Compile script.json + src/shots.js
-    writeProjectFiles(projDir, story);
+    if (story.style === 'tall-tale') {
+      // PRIMARY RicksClips3000-style Version 6 Studio Engine (Three.js + Remotion + calibrated V6 light/ink)
+      fs.mkdirSync(path.join(projDir, 'renders'), { recursive: true });
+      upsertJob({ id: jobId, status: 'rendering', stage: 'Rendering RicksClips3000 V6 3D toon Short (Remotion + Three.js)...' });
+      const v6 = await renderStudioV6Short({
+        story,
+        outDir: path.join(projDir, 'renders'),
+        draft: useDraft,
+        log: (msg) => addLog('INFO', msg, jobId),
+      });
+      rawVideoPath = v6.rawVideoPath;
+      upsertJob({ id: jobId, status: 'thumbnail', stage: 'Creating vertical 1080x1920 Shorts cover thumbnail...' });
+      const thumbs = await generateThumbnails({
+        heroFramePath: v6.heroFramePath,
+        hookText: story.hookText,
+        title: story.title,
+        style: story.style,
+        outDir: path.join(projDir, 'renders'),
+      });
+      coverPath = thumbs.coverPath;
+      thumbPath = thumbs.thumbPath;
+      upsertJob({ id: jobId, coverPath, thumbPath });
+      targetFps = 30;
+    } else {
+      // 2. Scaffold style example into project directory
+      const exampleSrc = path.join(SKILL_DIR, 'styles', story.style, 'example');
+      if (!fs.existsSync(exampleSrc)) throw new Error(`Skill style folder not found: ${exampleSrc}`);
+      copyDir(exampleSrc, projDir);
+      fs.mkdirSync(path.join(projDir, 'renders'), { recursive: true });
+      fs.mkdirSync(path.join(projDir, 'review'), { recursive: true });
+      ['narration.wav', 'mix.wav', 'lines.json', 'words.json', 'words.txt', 'cues.json'].forEach((f) => {
+        try { fs.rmSync(path.join(projDir, 'data', f), { force: true }); } catch {}
+      });
 
-    // 4. Local Kokoro TTS voice synthesis + automatic 60.00-second pacing calibration
-    upsertJob({ id: jobId, status: 'voice', stage: 'Synthesizing local Kokoro AI voice (targeting exact 60s)...' });
-    await runCmd(PYTHON_BIN, [path.join(SKILL_DIR, 'scripts', 'voice.py'), projDir], { cwd: projDir });
+      // 3. Compile script.json + src/shots.js
+      writeProjectFiles(projDir, story);
 
-    const TARGET_AUDIO_SEC = 59.15; // Real narration + live animation runs all the way to ~59.2s (NEVER a blank/frozen tail!)
-    let linesMeta = JSON.parse(fs.readFileSync(path.join(projDir, 'data', 'lines.json'), 'utf8'));
-    let rawDur = Number(linesMeta.duration || 0);
-    for (let calPass = 1; calPass <= 3 && rawDur > 0 && (rawDur < 58.2 || rawDur > 59.75); calPass++) {
-      const curScript = JSON.parse(fs.readFileSync(path.join(projDir, 'script.json'), 'utf8'));
-      const lineCount = Math.max(1, (curScript.lines || []).length);
-      const curSpeed = Number(curScript.speed || styleMeta.speed || 1.0);
-      const curGapsTotal = (curScript.lead || 0.12) + (curScript.outro || 0.45) + (curScript.gap || 0.16) * Math.max(0, lineCount - 1);
-      const speechOnly = Math.max(10, rawDur - curGapsTotal);
+      // 4. Local Kokoro TTS voice synthesis + automatic 60.00-second pacing calibration
+      upsertJob({ id: jobId, status: 'voice', stage: 'Synthesizing local Kokoro AI voice (targeting exact 60s)...' });
+      await runCmd(PYTHON_BIN, [path.join(SKILL_DIR, 'scripts', 'voice.py'), projDir], { cwd: projDir });
 
-      let nextSpeed = curSpeed;
-      let nextGap = curScript.gap || 0.16;
-      let nextOutro = curScript.outro || 0.45;
-      let nextLead = curScript.lead || 0.12;
+      const TARGET_AUDIO_SEC = 59.15; // Real narration + live animation runs all the way to ~59.2s (NEVER a blank/frozen tail!)
+      let linesMeta = JSON.parse(fs.readFileSync(path.join(projDir, 'data', 'lines.json'), 'utf8'));
+      rawDur = Number(linesMeta.duration || 0);
+      for (let calPass = 1; calPass <= 3 && rawDur > 0 && (rawDur < 58.2 || rawDur > 59.75); calPass++) {
+        const curScript = JSON.parse(fs.readFileSync(path.join(projDir, 'script.json'), 'utf8'));
+        const lineCount = Math.max(1, (curScript.lines || []).length);
+        const curSpeed = Number(curScript.speed || styleMeta.speed || 1.0);
+        const curGapsTotal = (curScript.lead || 0.12) + (curScript.outro || 0.45) + (curScript.gap || 0.16) * Math.max(0, lineCount - 1);
+        const speechOnly = Math.max(10, rawDur - curGapsTotal);
 
-      if (rawDur > 59.75) {
-        // Trim gaps first, then smoothly speed up so the complete ending finishes cleanly BEFORE 60.00s (zero cutoff!)
-        nextGap = 0.08;
-        nextLead = 0.06;
-        nextOutro = 0.35;
-        const availSpeech = TARGET_AUDIO_SEC - (nextLead + nextOutro + nextGap * Math.max(0, lineCount - 1));
-        nextSpeed = Math.min(1.28, Math.max(0.82, curSpeed * (speechOnly / Math.max(20, availSpeech))));
-      } else {
-        // Stretch naturally across ALL beats (0.82x documentary pace + dramatic beat pauses) so animation & speech reach ~59.2s!
-        const deficit = TARGET_AUDIO_SEC - rawDur;
-        const targetSpeech = Math.min(speechOnly * 1.28, speechOnly + deficit * 0.68);
-        nextSpeed = Math.max(0.80, Math.min(1.06, curSpeed * (speechOnly / Math.max(15, targetSpeech))));
-        const estSpeech = speechOnly * (curSpeed / nextSpeed);
-        const remaining = Math.max(1.0, TARGET_AUDIO_SEC - estSpeech - nextLead);
-        nextGap = Math.min(0.75, Math.max(0.18, (remaining - 0.55) / Math.max(1, lineCount - 1)));
-        nextOutro = Math.min(1.1, Math.max(0.35, remaining - nextGap * Math.max(0, lineCount - 1)));
+        let nextSpeed = curSpeed;
+        let nextGap = curScript.gap || 0.16;
+        let nextOutro = curScript.outro || 0.45;
+        let nextLead = curScript.lead || 0.12;
+
+        if (rawDur > 59.75) {
+          nextGap = 0.08;
+          nextLead = 0.06;
+          nextOutro = 0.35;
+          const availSpeech = TARGET_AUDIO_SEC - (nextLead + nextOutro + nextGap * Math.max(0, lineCount - 1));
+          nextSpeed = Math.min(1.28, Math.max(0.82, curSpeed * (speechOnly / Math.max(20, availSpeech))));
+        } else {
+          const deficit = TARGET_AUDIO_SEC - rawDur;
+          const targetSpeech = Math.min(speechOnly * 1.28, speechOnly + deficit * 0.68);
+          nextSpeed = Math.max(0.80, Math.min(1.06, curSpeed * (speechOnly / Math.max(15, targetSpeech))));
+          const estSpeech = speechOnly * (curSpeed / nextSpeed);
+          const remaining = Math.max(1.0, TARGET_AUDIO_SEC - estSpeech - nextLead);
+          nextGap = Math.min(0.75, Math.max(0.18, (remaining - 0.55) / Math.max(1, lineCount - 1)));
+          nextOutro = Math.min(1.1, Math.max(0.35, remaining - nextGap * Math.max(0, lineCount - 1)));
+        }
+
+        const calibrated = buildScriptJson(story, { speed: nextSpeed, gap: nextGap, lead: nextLead, outro: nextOutro, endGap: Math.min(0.35, nextGap) });
+        fs.writeFileSync(path.join(projDir, 'script.json'), JSON.stringify(calibrated, null, 2));
+        addLog('INFO', `Calibrating voice pacing pass ${calPass} (${rawDur.toFixed(2)}s -> ${TARGET_AUDIO_SEC}s target: speed=${calibrated.speed}x, gap=${calibrated.gap}s, outro=${calibrated.outro}s)...`, jobId);
+        await runCmd(PYTHON_BIN, [path.join(SKILL_DIR, 'scripts', 'voice.py'), projDir], { cwd: projDir });
+        linesMeta = JSON.parse(fs.readFileSync(path.join(projDir, 'data', 'lines.json'), 'utf8'));
+        rawDur = Number(linesMeta.duration || 0);
+        addLog('INFO', `Calibrated voice duration (pass ${calPass}): ${rawDur.toFixed(2)}s`, jobId);
       }
 
-      const calibrated = buildScriptJson(story, { speed: nextSpeed, gap: nextGap, lead: nextLead, outro: nextOutro, endGap: Math.min(0.35, nextGap) });
-      fs.writeFileSync(path.join(projDir, 'script.json'), JSON.stringify(calibrated, null, 2));
-      addLog('INFO', `Calibrating voice pacing pass ${calPass} (${rawDur.toFixed(2)}s -> ${TARGET_AUDIO_SEC}s target: speed=${calibrated.speed}x, gap=${calibrated.gap}s, outro=${calibrated.outro}s)...`, jobId);
-      await runCmd(PYTHON_BIN, [path.join(SKILL_DIR, 'scripts', 'voice.py'), projDir], { cwd: projDir });
-      linesMeta = JSON.parse(fs.readFileSync(path.join(projDir, 'data', 'lines.json'), 'utf8'));
-      rawDur = Number(linesMeta.duration || 0);
-      addLog('INFO', `Calibrated voice duration (pass ${calPass}): ${rawDur.toFixed(2)}s`, jobId);
+      // 5. Local Whisper word-level subtitle alignment
+      upsertJob({ id: jobId, status: 'subtitles', stage: 'Aligning word-synced captions with Whisper...' });
+      await runCmd(PYTHON_BIN, [path.join(SKILL_DIR, 'scripts', 'words.py'), projDir], { cwd: projDir });
+
+      // 6. Shot check + audio cues + numpy sound/music mix
+      upsertJob({ id: jobId, status: 'mixing', stage: 'Validating shots & mixing soundtrack...' });
+      const fastCheckEnv = { QS: '&res=0.25&aa=0&shadow=256' };
+      const chk = await runCmd(process.execPath, ['tools/capture.mjs', 'check'], { cwd: projDir, env: fastCheckEnv });
+      if (!chk.stdout.includes('CHECK OK')) throw new Error(`Shot check failed: ${chk.stdout.slice(-300)}`);
+      await runCmd(process.execPath, ['tools/capture.mjs', 'cues'], { cwd: projDir, env: fastCheckEnv });
+      await runCmd(PYTHON_BIN, ['tools/mix.py', '.'], { cwd: projDir });
+
+      // 7. Capture ultra-sharp hero frame & compose vertical Cover + Thumbnail
+      upsertJob({ id: jobId, status: 'thumbnail', stage: 'Creating eye-catching cover & thumbnail...' });
+      await runCmd(process.execPath, ['tools/capture.mjs', 'frames', 'review/hero', '1.8'], {
+        cwd: projDir,
+        env: { QS: '&res=1&aa=2&shadow=2048' },
+      });
+      const heroFramePath = path.join(projDir, 'review', 'hero', 't1.80.jpg');
+      const thumbs = await generateThumbnails({
+        heroFramePath,
+        hookText: story.hookText,
+        title: story.title,
+        style: story.style,
+        outDir: path.join(projDir, 'renders'),
+      });
+      coverPath = thumbs.coverPath;
+      thumbPath = thumbs.thumbPath;
+      upsertJob({ id: jobId, coverPath, thumbPath });
+
+      // 8. Render final full-HD 1080x1920 MP4
+      const is3d = ['tall-tale', 'deep-dive', 'night-file'].includes(story.style);
+      const cloudEnv = process.env.SOFTWARE_GL
+        ? {
+            SOFTWARE_GL: process.env.SOFTWARE_GL,
+            QS: process.env.QS || '&res=1&aa=0&shadow=512',
+            FPS: String(is3d ? (process.env.FPS_3D || 24) : (process.env.FPS || 30)),
+          }
+        : { QS: process.env.QS || '&res=1&aa=4&shadow=2048', FPS: String(process.env.FPS || styleMeta.fps || 30) };
+      targetFps = Number(cloudEnv.FPS) || 30;
+      upsertJob({ id: jobId, status: 'rendering', stage: `Rendering Full HD 1080x1920 MP4 (${cloudEnv.FPS} fps)...` });
+      const videoArgs = ['tools/capture.mjs', 'video', 'renders/video.mp4'];
+      if (useDraft) videoArgs.push('--draft');
+      await runCmd(process.execPath, videoArgs, {
+        cwd: projDir,
+        env: cloudEnv,
+        timeoutMs: 3_300_000,
+      });
     }
 
-    // 5. Local Whisper word-level subtitle alignment
-    upsertJob({ id: jobId, status: 'subtitles', stage: 'Aligning word-synced captions with Whisper...' });
-    await runCmd(PYTHON_BIN, [path.join(SKILL_DIR, 'scripts', 'words.py'), projDir], { cwd: projDir });
-
-    // 6. Shot check + audio cues + numpy sound/music mix (fast low-res WebGL for validation only)
-    upsertJob({ id: jobId, status: 'mixing', stage: 'Validating shots & mixing soundtrack...' });
-    const fastCheckEnv = { QS: '&res=0.25&aa=0&shadow=256' };
-    const chk = await runCmd(process.execPath, ['tools/capture.mjs', 'check'], { cwd: projDir, env: fastCheckEnv });
-    if (!chk.stdout.includes('CHECK OK')) throw new Error(`Shot check failed: ${chk.stdout.slice(-300)}`);
-    await runCmd(process.execPath, ['tools/capture.mjs', 'cues'], { cwd: projDir, env: fastCheckEnv });
-    await runCmd(PYTHON_BIN, ['tools/mix.py', '.'], { cwd: projDir });
-
-    // 7. Capture ultra-sharp hero frame (1 frame at full 1080x1920 + MSAA) & compose vertical Cover + Thumbnail
-    upsertJob({ id: jobId, status: 'thumbnail', stage: 'Creating eye-catching cover & thumbnail...' });
-    await runCmd(process.execPath, ['tools/capture.mjs', 'frames', 'review/hero', '1.8'], {
-      cwd: projDir,
-      env: { QS: '&res=1&aa=2&shadow=2048' },
-    });
-    const heroFramePath = path.join(projDir, 'review', 'hero', 't1.80.jpg');
-    const { coverPath, thumbPath } = await generateThumbnails({
-      heroFramePath,
-      hookText: story.hookText,
-      title: story.title,
-      style: story.style,
-      outDir: path.join(projDir, 'renders'),
-    });
-    upsertJob({ id: jobId, coverPath, thumbPath });
-
-    // 8. Render final full-HD 1080x1920 MP4 (native res=1, 30 fps for 2D / 24 fps crisp 1080p for CPU 3D)
-    const useDraft = draft !== null ? draft : Boolean(st.settings.draftMode);
-    const is3d = ['tall-tale', 'deep-dive', 'night-file'].includes(story.style);
-    const cloudEnv = process.env.SOFTWARE_GL
-      ? {
-          SOFTWARE_GL: process.env.SOFTWARE_GL,
-          QS: process.env.QS || '&res=1&aa=0&shadow=1024',
-          FPS: String(is3d ? (process.env.FPS_3D || 24) : (process.env.FPS || 30)),
-        }
-      : { QS: process.env.QS || '&res=1&aa=4&shadow=2048', FPS: String(process.env.FPS || styleMeta.fps || 30) };
-    upsertJob({ id: jobId, status: 'rendering', stage: `Rendering Full HD 1080x1920 MP4 (${cloudEnv.FPS} fps)...` });
-    const videoArgs = ['tools/capture.mjs', 'video', 'renders/video.mp4'];
-    if (useDraft) videoArgs.push('--draft');
-    await runCmd(process.execPath, videoArgs, {
-      cwd: projDir,
-      env: cloudEnv,
-      timeoutMs: 3_300_000,
-    });
-
-    const rawVideoPath = path.join(projDir, 'renders', 'video.mp4');
     let videoPath = rawVideoPath;
 
     // 8b. Enforce EXACT 60.00-second YouTube Shorts master (1080x1920 9:16, high-bitrate H.264, stereo AAC)
-    //     with 1-frame (0.04s) cover anchor at 0:00 and clean hold-pad/exact trim to 60.00s.
     const coveredPath = path.join(projDir, 'renders', 'short.mp4');
     const useCover = st.settings.bakeVerticalCover !== false && fs.existsSync(coverPath);
     try {
       const ffArgs = useCover
         ? [
             '-y', '-v', 'error',
-            '-loop', '1', '-t', '0.04', '-framerate', String(cloudEnv.FPS), '-i', coverPath,
+            '-loop', '1', '-t', '0.04', '-framerate', String(targetFps), '-i', coverPath,
             '-f', 'lavfi', '-t', '0.04', '-i', 'anullsrc=r=48000:cl=stereo',
             '-i', rawVideoPath,
             '-filter_complex',
-            `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${cloudEnv.FPS},format=yuv420p[cv];[2:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${cloudEnv.FPS},format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[vc][ac];[vc]tpad=stop_mode=clone:stop_duration=3[v];[ac]apad=whole_dur=60[a]`,
+            `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[cv];[2:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[vc][ac];[vc]tpad=stop_mode=clone:stop_duration=3[v];[ac]apad=whole_dur=60[a]`,
             '-map', '[v]', '-map', '[a]',
             '-t', '60.000',
             '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
@@ -206,7 +237,7 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
             '-y', '-v', 'error',
             '-i', rawVideoPath,
             '-filter_complex',
-            `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${cloudEnv.FPS},format=yuv420p,tpad=stop_mode=clone:stop_duration=3[v];[0:a]apad=whole_dur=60[a]`,
+            `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p,tpad=stop_mode=clone:stop_duration=3[v];[0:a]apad=whole_dur=60[a]`,
             '-map', '[v]', '-map', '[a]',
             '-t', '60.000',
             '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',

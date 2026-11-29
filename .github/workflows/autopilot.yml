@@ -68,15 +68,16 @@ jobs:
           google-chrome --version
           ffmpeg -version | head -n 1
 
-      - name: Cache Kokoro & Whisper models + Python venv
+      - name: Cache Kokoro, Whisper, Studio-V6 & Remotion browser
         uses: actions/cache@v4
         with:
           path: |
             .faceless-shorts
             ~/.cache/huggingface
-          key: faceless-models-v1-${{ runner.os }}
+            studio-v6/node_modules
+          key: faceless-models-v2-${{ runner.os }}-${{ hashFiles('studio-v6/package-lock.json') }}
 
-      - name: Ensure Python packages & models
+      - name: Ensure Python packages, models & Studio-V6 Remotion browser
         run: |
           if [ ! -x ".faceless-shorts/venv/bin/python" ]; then
             python3 -m venv .faceless-shorts/venv
@@ -84,6 +85,10 @@ jobs:
           fi
           .faceless-shorts/venv/bin/python vendor/faceless-shorts/scripts/voice.py --download
           .faceless-shorts/venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('small.en', device='cpu', compute_type='int8')"
+          if [ ! -d "studio-v6/node_modules" ]; then
+            npm --prefix studio-v6 ci --no-audit --no-fund
+          fi
+          npx --prefix studio-v6 remotion browser ensure
 
       - name: Generate 100% unique Short & auto-post to YouTube
         run: |
