@@ -15,9 +15,20 @@ const AUTO_ID = 'auto_current';
 const AUTO_DIR = path.join(STUDIO_DIR, 'src', 'videos', AUTO_ID);
 const AUTO_PUB = path.join(STUDIO_DIR, 'public', AUTO_ID);
 
-const CAST_HEROES = ['magee', 'goldman', 'youngman', 'man', 'rancher', 'cop', 'preacher'];
-const CAST_PARTNERS = ['woman', 'shopper2', 'grandma', 'youngwoman', 'shopper', 'rancher', 'goldman', 'man'];
+const CAST_HEROES = ['magee', 'youngman', 'man', 'rancher', 'cop', 'preacher', 'shopper2'];
+const CAST_PARTNERS = ['woman', 'shopper2', 'grandma', 'youngwoman', 'shopper', 'rancher', 'man', 'cop'];
 const CROWD_POOL = ['woman', 'man', 'grandma', 'youngman', 'youngwoman', 'shopper', 'kid'];
+
+function pickWorldForStory(story) {
+  const hay = `${story.title || ''} ${story.setting || ''} ${story.summary || ''} ${story.genre || ''}`.toLowerCase();
+  if (/\b(lighthouse|ship|maritime|island|ocean|sea|atlantic|pacific|bloop|boat|voyage|antarctic|harbour|whisky)\b/.test(hay)) return 'ocean_lighthouse';
+  if (/\b(prison|alcatraz|escape|inmate|jail|cell|mailbag)\b/.test(hay)) return 'prison_courtyard';
+  if (/\b(war|battle|army|castle|fortress|soldier|hitler|normandy|cannae|weapon|greek fire|emu|disguise|mincemeat|colditz)\b/.test(hay)) return 'battlefield_fortress';
+  if (/\b(ancient|roman|egypt|tomb|dagger|sand|pyramid|greek|qanat|medieval|map|damascus|eratosthenes|alexandria|linear b|civilization)\b/.test(hay)) return 'ancient_desert';
+  if (/\b(bridge|dam|tower|monorail|railway|train|clock|eiffel|taipei|chicago|mars|orbiter|building|engineering|lake)\b/.test(hay)) return 'bridge_engineering';
+  if (/\b(scientist|experiment|psychology|memory|bacteria|penicillin|radium|curie|brain|cholera|invention|machine|seatbelt|bubble wrap|post-it|loom|rocket|pendulum|horse|chronometer|babbage)\b/.test(hay)) return 'science_lab';
+  return 'downtown_city';
+}
 
 function runCmd(bin, args, { cwd, env = {}, timeoutMs = 1_800_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -207,6 +218,8 @@ subprocess.check_call([
  * using lamp-free downtown & sawhorse-free workshop coordinates verified to pass gates.ts with hard=0!
  */
 function compileStudioV6Episode(story) {
+  const world = pickWorldForStory(story);
+  const isDowntown = world === 'downtown_city';
   const seed = storyHash(story.key || story.title || 'doc');
   const hero = CAST_HEROES[seed % CAST_HEROES.length];
   let partner = CAST_PARTNERS[(seed >> 3) % CAST_PARTNERS.length];
@@ -300,7 +313,7 @@ export const MOOD = (f: number) => (MOOD_SHOTS.has(shotAt(f).name) ? 0.55 : 0);
     ); break;`;
   });
 
-  const stageTs = `// Auto-generated RicksClips3000 V6 staging for: ${JSON.stringify(story.title)}
+  const stageTs = `// Auto-generated RicksClips3000 V6 staging (${world}) for: ${JSON.stringify(story.title)}
 import {TOTAL, shotAt} from '../../engine/core/clock';
 import {autoGaze} from '../../engine/core/staging';
 import {PersonP} from '../../engine/chars/rig';
@@ -310,7 +323,7 @@ export {TOTAL, shotAt};
 export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; clock: number; nStoryCars: number};
 export function stage(f: number): Stage {
   const s = shotAt(f), P: PersonP[] = [], K: CarP[] = [], Mt: MeterP[] = [];
-  K.push({p: [9.2, 0, 9.45], ry: Math.PI, col: '#2f4f6a'}, {p: [-12.5, 0, 9.45], ry: Math.PI, col: '#a8443a'});
+  ${isDowntown ? "K.push({p: [9.2, 0, 9.45], ry: Math.PI, col: '#2f4f6a'}, {p: [-12.5, 0, 9.45], ry: Math.PI, col: '#a8443a'});" : '// Thematic world: no 1930s street cars'}
   switch (s.name) {
 ${cases.join('\n')}
     default: P.push({who: '${hero}', p: [-2.2, 0, 6.55], act: 'present', expr: 'proud', gaze: 'cam'}); break;
@@ -354,7 +367,8 @@ export const WHIPS: Whip[] = [];
 export const FLASHES: Flash[] = [];
 `;
 
-  const setTsx = `// Auto-generated RicksClips3000 V6 set (1930s downtown + workshop + calibrated V6 lighting)
+  const setTsx = isDowntown
+    ? `// Auto-generated RicksClips3000 V6 set (1930s downtown + workshop + calibrated V6 lighting)
 import React from 'react';
 import * as THREE from 'three';
 import type {Tod} from '../../engine/look/look';
@@ -370,12 +384,33 @@ export const SetBefore: React.FC<P> = ({d, f, st, tod}) => (<>
   {st.cars.map((c, i) => <Car key={i} c={c} />)}
 </>);
 export const SetAfter: React.FC<P> = () => null;
+`
+    : `// Auto-generated RicksClips3000 V6 thematic set (${world} + wooden interior room + calibrated V6 lighting)
+import React from 'react';
+import * as THREE from 'three';
+import type {Tod} from '../../engine/look/look';
+import {useMats, Set, type Mats} from '../../engine/kits/grocery/store';
+import {ThematicWorld} from '../../engine/kits/worlds/worlds';
+import type {Stage} from './stage';
+export const AUDIO: {voice: string | null; bed: string | null} = {voice: '${AUTO_ID}/voice.wav', bed: '${AUTO_ID}/bed.wav'};
+export const useSetData = () => useMats();
+type P = {d: Mats; f: number; st: Stage; cam: THREE.Vector3; vel: (THREE.Vector3 | null)[]; tod: Tod};
+export const SetBefore: React.FC<P> = ({d, f, tod}) => (<>
+  {tod === 'workshop' ? <Set m={d} f={f} /> : <ThematicWorld world="${world}" tod={tod} f={f} />}
+</>);
+export const SetAfter: React.FC<P> = () => null;
 `;
 
-  const solidsTs = `import {townSolids} from '../../engine/kits/downtown/townData';
+  const solidsTs = isDowntown
+    ? `import {townSolids} from '../../engine/kits/downtown/townData';
 type Box = [number, number, number, number, number, number, string];
 export const SOLIDS: Box[] = [...townSolids()];
 export const LOGIC_SOLIDS: Box[] = townSolids().filter((b) => b[2] < 1.0 && !b[6].startsWith('far car'));
+export const GATE_WAIVERS: {key: string; kind: string; why: string}[] = [];
+`
+    : `type Box = [number, number, number, number, number, number, string];
+export const SOLIDS: Box[] = [];
+export const LOGIC_SOLIDS: Box[] = [];
 export const GATE_WAIVERS: {key: string; kind: string; why: string}[] = [];
 `;
 
