@@ -1,11 +1,9 @@
 {
-  "styleCursor": 11,
+  "styleCursor": 12,
   "styleBag": [],
   "lastStyleId": "tall-tale",
-  "lastGenre": "comedy",
+  "lastGenre": "workplace",
   "genreBag": [
-    "unexpected-discovery",
-    "workplace",
     "clever-problem-solving",
     "friendship",
     "family",
@@ -28,7 +26,8 @@
     "ai-630c1ec5baaa",
     "vp-722e50aa27",
     "mm-5caad091daaf",
-    "mm-1a1fe12f0f39"
+    "mm-1a1fe12f0f39",
+    "mm-e16924a2e714"
   ],
   "usedTitles": [
     "The Con Man Who Sold the Eiffel Tower Twice",
@@ -44,7 +43,8 @@
     "The Ghost Ship of the Open Atlantic",
     "Why You Can't Tickle Yourself",
     "The Wrong Painting Worth Millions",
-    "The Infinite Hammer Glitch"
+    "The Infinite Hammer Glitch",
+    "The Ski-Lodge Cocoa Catastrophe"
   ],
   "storyMemory": [
     {
@@ -93,6 +93,30 @@
       "fingerprint": "hardware store hammer mistake receipt diy chaos milk",
       "style": "tall-tale",
       "createdAt": "2026-11-28T17:58:35.085Z"
+    },
+    {
+      "id": "mm-e16924a2e714",
+      "title": "The Ski-Lodge Cocoa Catastrophe",
+      "opening": "Every single skier wanted hot cocoa during the biggest blizzard.",
+      "genre": "Workplace Chaos",
+      "summary": "Two ski lodge baristas rush to serve a demanding crowd of skiers during a massive blizzard, only to discover their prized hot chocolate dispenser is filled entirely with leftover melted vanilla ice cream.",
+      "characters": [
+        "Felix (Rookie Barista)",
+        "Wyatt (Shift Manager)"
+      ],
+      "setting": "A bustling wooden ski-lodge cafe surrounded by falling snow",
+      "conflict": "Felix and Wyatt must figure out why the entire cafe line is staring at them in stunned silence after sipping their famous house hot cocoa.",
+      "events": [
+        "Felix frantically pours mugs of steaming brown liquid for freezing skiers.",
+        "Wyatt checks the huge brass beverage urn while wiping down the counter.",
+        "A grumpy skier takes one sip and spits a marshmallow across the room.",
+        "Felix tastes the brew and realizes it is thick, sweet, and aggressively cold."
+      ],
+      "twist": "The massive dispenser was never hooked up to the boiler, but connected straight to the milkshake machine by mistake.",
+      "ending": "Felix and Wyatt quickly slap a gourmet artisanal label on the urn and sell out in five minutes.",
+      "fingerprint": "ski lodge cafe hot chocolate barista mistake winter humor",
+      "style": "tall-tale",
+      "createdAt": "2026-11-29T03:44:09.732Z"
     }
   ]
 }
