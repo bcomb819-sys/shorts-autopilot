@@ -1,0 +1,13 @@
+[hook] He sold three jewelry stores to build a bread-cutting machine, and every baker in town laughed him out the door.
+[stores] Otto Rohwedder wasn't even a baker. He fixed watches. One store sold. Then two. Then all three, just to fund a table of spinning blades.
+[mock1] Nobody's that lazy, one baker barked.
+[mock2] Sliced bread will turn to rock in an hour, another laughed.
+[fire] Then came the worst night of his life. A fire ripped through his factory.
+[ash] By morning, his prototype and every blueprint were ash. Ten years, gone.
+[rebuild] Most men would quit. Otto rebuilt it from memory, and fixed the one flaw everyone mocked.
+[turn] You see, his new machine sliced the loaf and sealed it tight in wax paper before air could touch it.
+[reject] Still, big bakeries slammed the door.
+[bench] Only one struggling shop in Missouri agreed to try it.
+[line] By noon, the line wrapped down the street. In two weeks, sales exploded two thousand percent.
+[karma] Every baker who laughed was suddenly begging for his machine.
+[ending] And that's why a genius idea is still called the greatest thing since sliced bread.

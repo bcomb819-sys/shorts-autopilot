@@ -5,3 +5,6 @@ data/*.tmp
 renders/
 node_modules/
 *.log
+studio-v6/node_modules/
+studio-v6/out/
+studio-v6/public/**/*.wav

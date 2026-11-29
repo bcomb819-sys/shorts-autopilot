@@ -1,23 +1,19 @@
 name: Shorts Autopilot 24/7 Cloud Poster
 
-# Runs 5 times/day at global peak hours in GitHub's cloud — even when your laptop is completely turned OFF!
+# Runs 2 times/day (8:00 AM IST & 8:00 PM IST) in GitHub's cloud — even when your laptop is completely turned OFF!
 # Setup:
 # 1. Push this folder (including vendor/faceless-shorts) to a GitHub repo.
 # 2. In GitHub Repo -> Settings -> Secrets and variables -> Actions, add:
 #      YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN, GEMINI_API_KEY
-# 3. Enable Actions -> workflow runs automatically 5x/day and commits data/history.json
+# 3. Enable Actions -> workflow runs automatically 2x/day and commits data/history.json
 #    so NO story is ever repeated!
 
 on:
   schedule:
-    # 5 Shorts/day with EXACT equal spacing (every 4 hrs 48 mins = 288 mins across 24h, triggered off-peak to avoid :00/:30 delays):
-    # 02:53 UTC -> ~8:30 AM IST  | 07:41 UTC -> ~1:18 PM IST | 12:29 UTC -> ~6:06 PM IST
-    # 17:17 UTC -> ~10:54 PM IST | 22:05 UTC -> ~3:42 AM IST (US prime time!)
-    - cron: '53 2 * * *'
-    - cron: '41 7 * * *'
-    - cron: '29 12 * * *'
-    - cron: '17 17 * * *'
-    - cron: '5 22 * * *'
+    # 2 Shorts/day at exact 8:00 AM IST & 8:00 PM IST (triggered 7 min early at :23 off-peak so render lands right on time!):
+    # 02:23 UTC -> ~8:00 AM IST  | 14:23 UTC -> ~8:00 PM IST
+    - cron: '23 2 * * *'
+    - cron: '23 14 * * *'
   workflow_dispatch:
     inputs:
       style:

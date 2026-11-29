@@ -56,8 +56,8 @@ export const DEFAULT_SETTINGS = {
   requireApproval: false,    // Explicitly no approval required
   strictUnique: true,        // NEVER repeat or recycle any previous story
   styleOrderMode: 'shuffle', // 'shuffle' (balanced Fisher-Yates shuffle across enabled styles, never back-to-back) | 'sequential'
-  intervalMinutes: 120,      // Default: 1 Short every 2 hours (configurable to 72m for 20/day)
-  dailyLimit: 12,            // Configurable: 6, 12, or 20/day
+  intervalMinutes: 720,      // Default: 2 Shorts/day (8:00 AM IST & 8:00 PM IST, 12 hours apart)
+  dailyLimit: 2,             // 2 Shorts/day (8:00 AM IST & 8:00 PM IST)
   privacyStatus: 'public',   // public | unlisted | private
   enabledStyles: ['tall-tale'], // Matches reference video's 3D animated cartoon mini-movie presentation by default (all 6 styles still toggleable in Dashboard)
   ollamaUrl: process.env.OLLAMA_URL || 'http://127.0.0.1:11434',

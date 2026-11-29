@@ -440,13 +440,13 @@ Previous titles: ${titleBlock || '(none yet)'}
 MANDATORY STORYTELLING & 60-SECOND STRUCTURE RULES:
 1. EXACT 60-SECOND LENGTH: Write 13 to 15 tightly paced beats totaling **142 to 158 spoken words** (natural conversational English, NOT rushed, NOT padded). Every single line must push the story or comedy forward with zero filler!
 2. 0–2s SCROLL-STOPPING HOOK (Beat 1): Start IMMEDIATELY inside a wild discovery, outrageous mistake, sneaky scheme, or bizarre confrontation (max 11 words). NEVER start with greetings, "Once upon a time", "Did you know", "In this video", or slow background setup.
-3. 60-SECOND MINI-MOVIE ARC (keep viewers hooked every 5-8 seconds, and vary plot shapes so no two episodes feel templated!):
-   - Beat 1 (0-2s): Explosive visual + spoken hook that raises an immediate question.
-   - Beats 2-4 (3-15s): Establish the colorful setting, expressive characters, and why this situation is wild or risky.
-   - Beats 5-7 (16-30s): Snappy character banter & conflict introducing surprising new information or a funny deadpan reaction.
-   - Beats 8-10 (31-45s): Unexpected escalation or clever complication — someone gets caught, doubles down, or spots a clue.
-   - Beats 11-13 (46-55s): The major reveal or clever turning point nobody saw coming.
-   - Beats 14-15 (56-60s): COMPLETE, SATISFYING ENDING — fully resolve the conflict on screen with a punchy final payoff, clear conclusion, and definitive final line (STRICTLY NO cliffhangers, NO "to be continued", NO unanswered question at the end, and NO "like and subscribe"!).
+3. 60-SECOND VERSION-6 MINI-MOVIE ARC (keep viewers hooked every 5-8 seconds, and vary plot shapes so no two episodes feel templated!):
+   - Beat 1 (0-2s): ONE contradiction or strange-action hook (NO year, NO "once upon a time", max 11 words) that raises an immediate question.
+   - Beats 2-4 (3-15s): Establish the colorful setting, expressive characters, small exact details ("three stores", "twelve feet"), and why everyone thinks this looks crazy or risky.
+   - Beats 5-7 (16-30s): Snappy quoted character banter & mockery ("Nobody's that lazy!") introducing surprising conflict or escalation in threes.
+   - Beats 8-10 (31-45s): Unexpected setback or complication — things get worse before the clever pivot.
+   - Beats 11-13 (46-55s): The major "You see..." turning point or reveal nobody saw coming.
+   - Beats 14-15 (56-60s): COMPLETE, SATISFYING ENDING — karma, punchline, or heartfelt mic-drop callback that fully resolves the story (STRICTLY NO cliffhangers, NO "to be continued", NO unanswered question at the end, and NO "like and subscribe"!).
 4. NATURAL CHARACTER CONVERSATIONS & PERSONALITY:
    - Use Hero ("${heroName}") and Partner ("${partnerName}") with distinct outfits, colors, hats/accessories, and personalities that STAY IDENTICAL across all scenes.
    - Mix crisp, playful storytelling narration ("narrator") with snappy spoken dialogue ("hero", "partner") that sounds like real people reacting with wit, shock, or dry humor — zero robotic lines!
