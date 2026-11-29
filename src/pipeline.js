@@ -176,7 +176,7 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
     await runCmd(process.execPath, videoArgs, {
       cwd: projDir,
       env: cloudEnv,
-      timeoutMs: 2_400_000,
+      timeoutMs: 3_300_000,
     });
 
     const rawVideoPath = path.join(projDir, 'renders', 'video.mp4');

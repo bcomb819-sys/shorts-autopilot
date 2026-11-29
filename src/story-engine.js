@@ -3,9 +3,29 @@
 // animated mini-movies crafted for international audiences (US, UK, Canada, Australia).
 // Priority in 'auto' mode: Local Ollama -> Free Cloud Gemini API -> Unused Verified Bank.
 import crypto from 'node:crypto';
-import { ALL_STYLES } from './config.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ALL_STYLES, DATA_DIR } from './config.js';
 import { addLog, getState, isStoryDuplicate, nextGenreId } from './store.js';
 import { STORY_BANK } from './story-bank.js';
+
+const QUEUE_60_PATH = path.join(DATA_DIR, 'queue-60-days.json');
+
+function pickNextQueuedDocumentary(styleId) {
+  try {
+    if (!fs.existsSync(QUEUE_60_PATH)) return null;
+    const list = JSON.parse(fs.readFileSync(QUEUE_60_PATH, 'utf8'));
+    if (!Array.isArray(list) || !list.length) return null;
+    for (const item of list) {
+      if (!item || !item.key || !item.title || !Array.isArray(item.lines) || item.lines.length < 6) continue;
+      if (isStoryDuplicate(item.key, item.title)) continue;
+      return sanitizeBlueprint({ ...item, style: styleId || item.style || 'tall-tale' }, styleId || item.style || 'tall-tale');
+    }
+  } catch (err) {
+    addLog('WARN', `Could not read 60-day documentary queue: ${err.message}`);
+  }
+  return null;
+}
 
 export const MINI_MOVIE_GENRES = [
   { id: 'mystery', label: 'Everyday Mystery', desc: 'An ordinary object, note, or strange behavior reveals a clever hidden mystery.' },
@@ -605,6 +625,15 @@ export async function generateUniqueStory(styleId, { forceSource = null, genre =
   const usedTitles = [...new Set([...(st.usedTitles || []), ...st.jobs.map((j) => j.title).filter(Boolean)])];
   const storyMemory = Array.isArray(st.storyMemory) ? st.storyMemory : [];
   const sourceMode = forceSource || st.settings.storySource || 'auto';
+
+  // 0. Priority: 30-Day Curated Verified Documentary Queue (Stories #01 -> #60, 2/day, zero repetition!)
+  if (!forceSource || forceSource === 'auto' || forceSource === 'queue') {
+    const queued = pickNextQueuedDocumentary(styleId);
+    if (queued) {
+      addLog('INFO', `Picked verified 30-day documentary queue story (${queued.key}, ${queued.wordCount}w, ${queued.lines.length} scenes): "${queued.title}"`);
+      return { story: queued, generatedBy: 'curated-60-day-queue' };
+    }
+  }
 
   const pickGenre = () => {
     const gId = genre || nextGenreId(MINI_MOVIE_GENRES.map((g) => g.id));
