@@ -224,6 +224,96 @@ const PrisonCourtyardWorld: React.FC<{tod: Tod}> = ({tod}) => {
   );
 };
 
+export type StoryPropKind =
+  | 'none'
+  | 'lantern'
+  | 'table_set'
+  | 'map_table'
+  | 'lab_flask'
+  | 'blueprint'
+  | 'crate_pile'
+  | 'radio_desk'
+  | 'relic_pedestal';
+
+// Script-driven interactive hero props placed directly in the scene when the script calls for them!
+export const StoryProp: React.FC<{kind: StoryPropKind; p: V3; f: number; tod: Tod}> = ({kind, p, f, tod}) => {
+  const m = useWorldMats(tod);
+  if (!kind || kind === 'none') return null;
+  const bob = Math.sin(f * 0.12) * 0.03;
+  if (kind === 'lantern') {
+    return (
+      <group position={p}>
+        <B p={[0, 0.36, 0]} s={[0.45, 0.72, 0.45]} m={m.woodD} ink={m.ink} />
+        <C p={[0, 0.88, 0]} s={[0.24, 0.34, 0.24]} m={m.glow} sh={false} />
+        <B p={[0, 1.08, 0]} s={[0.28, 0.06, 0.28]} m={m.iron} />
+        <pointLight color="#ffd86b" intensity={3.2 + Math.sin(f * 0.3) * 0.4} distance={5} position={[0, 0.95, 0.15]} />
+      </group>
+    );
+  }
+  if (kind === 'table_set') {
+    return (
+      <group position={p}>
+        <B p={[0, 0.68, 0]} s={[1.25, 0.07, 0.68]} m={m.wood} ink={m.ink} />
+        {[[-0.52, -0.24], [0.52, -0.24], [-0.52, 0.24], [0.52, 0.24]].map(([x, z], i) => (
+          <B key={i} p={[x, 0.34, z]} s={[0.08, 0.68, 0.08]} m={m.woodD} />
+        ))}
+        {/* Set plates & mug */}
+        <C p={[-0.32, 0.74, 0]} s={[0.26, 0.03, 0.26]} m={m.white} />
+        <C p={[0.32, 0.74, 0]} s={[0.26, 0.03, 0.26]} m={m.white} />
+        <C p={[0, 0.82, -0.1]} s={[0.16, 0.2, 0.16]} m={m.red} />
+      </group>
+    );
+  }
+  if (kind === 'map_table' || kind === 'blueprint') {
+    return (
+      <group position={p}>
+        <B p={[0, 0.72, 0]} s={[1.35, 0.07, 0.75]} m={m.wood} ink={m.ink} />
+        {[[-0.56, -0.28], [0.56, -0.28], [-0.56, 0.28], [0.56, 0.28]].map(([x, z], i) => (
+          <B key={i} p={[x, 0.36, z]} s={[0.08, 0.72, 0.08]} m={m.woodD} />
+        ))}
+        <B p={[0, 0.77, 0]} s={[1.05, 0.02, 0.56]} m={kind === 'blueprint' ? m.teal : m.white} ink={m.ink} />
+      </group>
+    );
+  }
+  if (kind === 'lab_flask') {
+    return (
+      <group position={p}>
+        <B p={[0, 0.68, 0]} s={[1.15, 0.08, 0.58]} m={m.steelD} ink={m.ink} />
+        <B p={[-0.48, 0.34, 0]} s={[0.08, 0.68, 0.48]} m={m.steel} />
+        <B p={[0.48, 0.34, 0]} s={[0.08, 0.68, 0.48]} m={m.steel} />
+        <C p={[-0.22, 0.92 + bob * 0.4, 0]} s={[0.22, 0.36, 0.22]} m={m.glass} />
+        <C p={[0.18, 0.96, 0]} s={[0.24, 0.44, 0.24]} m={m.glow} sh={false} />
+      </group>
+    );
+  }
+  if (kind === 'radio_desk') {
+    return (
+      <group position={p}>
+        <B p={[0, 0.45, 0]} s={[1.1, 0.9, 0.6]} m={m.oliveD} ink={m.ink} />
+        <B p={[0, 1.06, 0]} s={[0.75, 0.36, 0.42]} m={m.steelD} ink={m.ink} />
+        <C p={[0.3, 1.55, 0]} s={[0.04, 0.85, 0.04]} m={m.steel} />
+        <C p={[-0.18, 1.08, 0.22]} s={[0.1, 0.04, 0.1]} r={[Math.PI / 2, 0, 0]} m={m.glow} sh={false} />
+      </group>
+    );
+  }
+  if (kind === 'relic_pedestal') {
+    return (
+      <group position={p}>
+        <B p={[0, 0.52, 0]} s={[0.75, 1.04, 0.75]} m={m.stoneD} ink={m.ink} />
+        <mesh geometry={sph} material={m.gold} position={[0, 1.24 + bob, 0]} scale={0.42} castShadow />
+      </group>
+    );
+  }
+  // crate_pile
+  return (
+    <group position={p}>
+      <B p={[-0.25, 0.32, 0]} s={[0.64, 0.64, 0.64]} m={m.wood} ink={m.ink} />
+      <B p={[0.32, 0.26, 0.12]} s={[0.52, 0.52, 0.52]} r={[0, 0.35, 0]} m={m.woodD} ink={m.ink} />
+      <B p={[0.05, 0.82, 0.02]} s={[0.48, 0.48, 0.48]} r={[0, -0.25, 0]} m={m.wood} ink={m.ink} />
+    </group>
+  );
+};
+
 export const ThematicWorld: React.FC<{world: WorldKind; tod: Tod; f: number}> = ({world, tod, f}) => {
   if (world === 'ocean_lighthouse') return <OceanLighthouseWorld tod={tod} f={f} />;
   if (world === 'ancient_desert') return <AncientDesertWorld tod={tod} />;

@@ -10,3 +10,5 @@ studio-v6/out/
 studio-v6/public/**/*.wav
 studio-v6/src/videos/auto_current/
 studio-v6/public/auto_current/
+studio-v6/src/videos/job_*/
+studio-v6/public/job_*/

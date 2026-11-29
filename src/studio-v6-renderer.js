@@ -1,34 +1,23 @@
-// Automated Studio-V6 (Three.js + Remotion) RicksClips3000-style Renderer Bridge
-// Compiles ANY 60-second documentary story from queue-60-days.json (or AI engine) into a
-// full Version-6 calibrated 3D toon + 2D character Remotion episode with:
-//   - Kokoro TTS (-14 LUFS) calibrated to 58.8-59.4s (zero blank tail) + Whisper word timeline
-//   - 13 authentic RicksClips3000-style cast characters, varied per story
-//   - Multi-scene rotation (day downtown street, practical-lit workshop, golden-hour street, mood-lit climax)
-//   - Automated gates.ts hard-gate check + Full HD 1080x1920 30fps render + 1080x1920 vertical cover thumbnail
+// Automated Studio-V6 (Three.js + Remotion) Script-Driven Animation Pipeline
+// Architecture:
+//   SCRIPT -> STORY UNDERSTANDING -> SCENE BREAKDOWN -> VISUAL STORYBOARD (storyboard.json)
+//   -> REAL 3D SPATIAL PATH PLANNING (ZERO static walking!) -> DYNAMIC CAMERA GRAMMAR
+//   -> FRESH CACHE-BUSTED THREE.JS + REMOTION RENDER -> AUTOMATED FINAL VIDEO VALIDATION
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { APP_ROOT, PYTHON_BIN } from './config.js';
+import { APP_ROOT, DATA_DIR, PYTHON_BIN } from './config.js';
 
 const STUDIO_DIR = path.join(APP_ROOT, 'studio-v6');
 const AUTO_ID = 'auto_current';
 const AUTO_DIR = path.join(STUDIO_DIR, 'src', 'videos', AUTO_ID);
 const AUTO_PUB = path.join(STUDIO_DIR, 'public', AUTO_ID);
+const FINGERPRINTS_PATH = path.join(DATA_DIR, 'render-fingerprints.json');
 
 const CAST_HEROES = ['magee', 'youngman', 'man', 'rancher', 'cop', 'preacher', 'shopper2'];
 const CAST_PARTNERS = ['woman', 'shopper2', 'grandma', 'youngwoman', 'shopper', 'rancher', 'man', 'cop'];
 const CROWD_POOL = ['woman', 'man', 'grandma', 'youngman', 'youngwoman', 'shopper', 'kid'];
-
-function pickWorldForStory(story) {
-  const hay = `${story.title || ''} ${story.setting || ''} ${story.summary || ''} ${story.genre || ''}`.toLowerCase();
-  if (/\b(lighthouse|ship|maritime|island|ocean|sea|atlantic|pacific|bloop|boat|voyage|antarctic|harbour|whisky)\b/.test(hay)) return 'ocean_lighthouse';
-  if (/\b(prison|alcatraz|escape|inmate|jail|cell|mailbag)\b/.test(hay)) return 'prison_courtyard';
-  if (/\b(war|battle|army|castle|fortress|soldier|hitler|normandy|cannae|weapon|greek fire|emu|disguise|mincemeat|colditz)\b/.test(hay)) return 'battlefield_fortress';
-  if (/\b(ancient|roman|egypt|tomb|dagger|sand|pyramid|greek|qanat|medieval|map|damascus|eratosthenes|alexandria|linear b|civilization)\b/.test(hay)) return 'ancient_desert';
-  if (/\b(bridge|dam|tower|monorail|railway|train|clock|eiffel|taipei|chicago|mars|orbiter|building|engineering|lake)\b/.test(hay)) return 'bridge_engineering';
-  if (/\b(scientist|experiment|psychology|memory|bacteria|penicillin|radium|curie|brain|cholera|invention|machine|seatbelt|bubble wrap|post-it|loom|rocket|pendulum|horse|chronometer|babbage)\b/.test(hay)) return 'science_lab';
-  return 'downtown_city';
-}
 
 function runCmd(bin, args, { cwd, env = {}, timeoutMs = 1_800_000 } = {}) {
   return new Promise((resolve, reject) => {
@@ -60,7 +49,24 @@ function storyHash(str) {
   return Math.abs(h);
 }
 
-function mapExpr(mood) {
+export function pickWorldForStory(story) {
+  const hay = `${story.title || ''} ${story.setting || ''} ${story.summary || ''} ${story.genre || ''}`.toLowerCase();
+  if (/\b(lighthouse|ship|maritime|island|ocean|sea|atlantic|pacific|bloop|boat|voyage|antarctic|harbour|whisky)\b/.test(hay)) return 'ocean_lighthouse';
+  if (/\b(prison|alcatraz|escape|inmate|jail|cell|mailbag)\b/.test(hay)) return 'prison_courtyard';
+  if (/\b(war|battle|army|castle|fortress|soldier|hitler|normandy|cannae|weapon|greek fire|emu|disguise|mincemeat|colditz)\b/.test(hay)) return 'battlefield_fortress';
+  if (/\b(ancient|roman|egypt|tomb|dagger|sand|pyramid|greek|qanat|medieval|map|damascus|eratosthenes|alexandria|linear b|civilization)\b/.test(hay)) return 'ancient_desert';
+  if (/\b(bridge|dam|tower|monorail|railway|train|clock|eiffel|taipei|chicago|mars|orbiter|building|engineering|lake)\b/.test(hay)) return 'bridge_engineering';
+  if (/\b(scientist|experiment|psychology|memory|bacteria|penicillin|radium|curie|brain|cholera|invention|machine|seatbelt|bubble wrap|post-it|loom|rocket|pendulum|horse|chronometer|babbage)\b/.test(hay)) return 'science_lab';
+  return 'downtown_city';
+}
+
+function mapExpr(mood, text = '') {
+  const t = String(text || '').toLowerCase();
+  if (/\b(shock|vanish|horror|stunn|disappear|gasped|explod|collaps|baffl)\b/.test(t)) return 'shock';
+  if (/\b(laugh|mock|ridicul|joke|funny|trick|fooled)\b/.test(t)) return 'grin';
+  if (/\b(angr|furious|barked|slammed|war|storm|smashed)\b/.test(t)) return 'angry';
+  if (/\b(sad|ash|gone|tragic|silence|empty|dead|lost)\b/.test(t)) return 'sad';
+  if (/\b(genius|proved|won|nobel|saved|triumph|legacy|brilliant|solved)\b/.test(t)) return 'proud';
   const m = String(mood || 'neutral').toLowerCase();
   if (m === 'laugh' || m === 'happy') return 'grin';
   if (m === 'shock') return 'shock';
@@ -70,25 +76,185 @@ function mapExpr(mood) {
   if (m === 'smug' || m === 'sly') return 'smug';
   if (m === 'proud') return 'proud';
   if (m === 'tired' || m === 'dizzy') return 'tired';
-  return 'happy';
+  return 'neutral';
 }
 
-function mapAct(action, speaker, isHero) {
-  const a = String(action || 'stand').toLowerCase();
-  if (a === 'walk' || a === 'run') return 'walk';
-  if (a === 'jump') return 'cheer';
-  if (a === 'point') return 'point';
-  if (a === 'wave') return 'wave';
-  if (a === 'shrug') return 'shrug';
-  if (a === 'gasp') return 'eureka';
-  if ((isHero && speaker === 'hero') || (!isHero && speaker === 'partner')) return 'talk';
-  return isHero ? 'present' : 'idle';
+function inferPropForBeat(text, world) {
+  const t = String(text || '').toLowerCase();
+  if (/\b(lamp|lantern|light|burning|shining|beacon|glow)\b/.test(t)) return 'lantern';
+  if (/\b(table|meal|food|coat|dinner|chair|room|inside|kitchen)\b/.test(t)) return 'table_set';
+  if (/\b(map|chart|log|book|letter|note|document|paper|record)\b/.test(t)) return 'map_table';
+  if (/\b(blueprint|design|plan|bridge|tower|engineer|machine|calculat)\b/.test(t)) return 'blueprint';
+  if (/\b(petri|mold|bacteria|beaker|radium|lab|flask|experiment|chemical|drink|medicine)\b/.test(t)) return 'lab_flask';
+  if (/\b(radio|signal|code|broadcast|message|telegraph)\b/.test(t)) return 'radio_desk';
+  if (/\b(ancient|dagger|bronze|tomb|gold|artifact|clock|relic|gear|stone)\b/.test(t)) return 'relic_pedestal';
+  if (/\b(dock|crate|cargo|ship|supplies|luggage|boat|port|crane)\b/.test(t)) return 'crate_pile';
+  if (world === 'science_lab') return 'lab_flask';
+  if (world === 'ancient_desert') return 'relic_pedestal';
+  return 'none';
+}
+
+function inferPhysicalAction(ln, i) {
+  const t = String(ln.text || '').toLowerCase();
+  const a = String(ln.action || '').toLowerCase();
+  if (a === 'run' || /\b(ran|fled|escap|rush|chase|sprint|bolted|hurried)\b/.test(t)) return 'run_flee';
+  if (a === 'walk' || /\b(walk|march|climb|approach|reach|arriv|enter|unlock|comb|search|sail|cross|travel|stepped|went)\b/.test(t)) return 'walk_travel';
+  if (/\b(fell|collaps|sank|crash|shatter|smash|destroy|broke|tumbled)\b/.test(t)) return 'fall_collapse';
+  if (/\b(pick|grab|lift|held|drink|examin|stud|discov|found|built|open|inspect|map|lamp|table|blueprint|flask|coat)\b/.test(t)) return 'pickup_inspect';
+  if (a === 'jump' || /\b(cheer|celebrat|won|victory|saved|triumph|crowd)\b/.test(t)) return 'celebrate';
+  if (a === 'point' || a === 'wave' || a === 'shrug' || a === 'gasp') return a;
+  return i % 3 === 1 ? 'walk_travel' : 'confront_dialogue';
 }
 
 /**
- * Generates Kokoro TTS narration calibrated to ~59.0s (zero blank tail), subtle music bed,
- * Faster-Whisper word timings, and studio-v6 timeline.ts.
+ * STAGE 1: SCRIPT -> STORY UNDERSTANDING -> SCENE-BY-SCENE VISUAL STORYBOARD
+ * Produces a deterministic, story-unique storyboard with real 3D startPos -> endPos paths,
+ * script-matched props, varied camera choreography, and unique scene IDs.
  */
+export function buildVisualStoryboard(story) {
+  const world = pickWorldForStory(story);
+  const isDowntown = world === 'downtown_city';
+  const storyId = story.key || `story-${storyHash(story.title || 'x')}`;
+  const seed = storyHash(`${storyId}|${story.title}|${(story.lines || []).map((l) => l.text).join('|')}`);
+
+  const hero = CAST_HEROES[seed % CAST_HEROES.length];
+  let partner = CAST_PARTNERS[(seed >> 3) % CAST_PARTNERS.length];
+  if (partner === hero) partner = CAST_PARTNERS[((seed >> 3) + 1) % CAST_PARTNERS.length];
+  const crowd = CROWD_POOL.filter((c) => c !== hero && c !== partner).slice(0, 4);
+
+  const lines = story.lines || [];
+  const n = lines.length;
+  let prevCamStyle = '';
+
+  const scenes = lines.map((ln, i) => {
+    const beatId = `b${i + 1}`;
+    const text = String(ln.text || '');
+    const tLow = text.toLowerCase();
+    const sceneHash = crypto.createHash('sha1').update(`${storyId}|${i}|${text}`).digest('hex').slice(0, 8);
+    const uniqueSceneId = `${storyId}-S${String(i + 1).padStart(2, '0')}-${sceneHash}`;
+
+    // Determine environment from actual script text first, then scene tag
+    let env = 'outdoor_day';
+    if (i >= n - 2 || /\b(sunset|evening|dusk|century|legacy|today|history|remains|forever)\b/.test(tLow)) {
+      env = 'outdoor_golden';
+    } else if (/\b(inside|room|interior|unlock|door|table|coat|desk|lab|office|cell|wall|basement|chamber|attic|vault)\b/.test(tLow) || ln.scene === 'office' || ln.scene === 'gallery') {
+      env = 'interior_room';
+    } else if (ln.scene === 'sunset') {
+      env = 'outdoor_golden';
+    }
+
+    const physicalAction = inferPhysicalAction(ln, i);
+    const prop = inferPropForBeat(text, world);
+    const hExpr = mapExpr(ln.mood, text);
+    const pExpr = mapExpr(ln.partnerMood, '');
+    const isCrowd = /\b(crowd|people|soldiers|search parties|everyone|town|city|public|volunteers|workers|villagers)\b/.test(tLow) || (env === 'outdoor_golden' && i === n - 2);
+
+    // Real 3D spatial paths (NEVER walk in place! Every walk/run beat has >= 1.4m real 3D displacement!)
+    const dirSign = ((seed + i) % 2 === 0) ? 1 : -1;
+    let heroStart, heroEnd, partnerStart, partnerEnd, propPos;
+    let heroArrivalAct = 'present';
+    let heroPace = 1.0;
+
+    if (env === 'interior_room') {
+      // Safe interior workshop coordinates: x in [11.2, 13.3], z in [-0.25, +0.25]
+      if (physicalAction === 'walk_travel' || physicalAction === 'run_flee') {
+        heroStart = [dirSign > 0 ? 11.25 : 13.25, 0, 0.15];
+        heroEnd = [dirSign > 0 ? 12.65 : 11.65, 0, -0.15];
+        heroPace = physicalAction === 'run_flee' ? 1.75 : 1.05;
+        heroArrivalAct = hExpr === 'shock' ? 'eureka' : 'point';
+      } else if (physicalAction === 'pickup_inspect') {
+        heroStart = [12.95, 0, 0.15];
+        heroEnd = [12.15, 0, -0.1];
+        heroArrivalAct = 'point';
+      } else {
+        const hx = 12.1 + ((i % 3) - 1) * 0.35;
+        heroStart = [hx, 0, -0.15];
+        heroEnd = [hx, 0, -0.15];
+        heroArrivalAct = physicalAction === 'fall_collapse' ? 'slump' : (physicalAction === 'celebrate' ? 'cheer' : 'talk');
+      }
+      partnerStart = [11.3, 0, 0.1];
+      partnerEnd = [11.3, 0, 0.1];
+      propPos = [11.95, 0, -0.68];
+    } else {
+      // Safe outdoor corridor: x in [-4.2, +4.0], z in [6.2, 6.8]
+      if (physicalAction === 'run_flee') {
+        heroStart = [dirSign > 0 ? -3.8 : 2.8, 0, 6.6];
+        heroEnd = [dirSign > 0 ? 1.8 : -2.8, 0, 6.5];
+        heroPace = 1.85;
+        heroArrivalAct = 'tired';
+      } else if (physicalAction === 'walk_travel') {
+        heroStart = [dirSign > 0 ? -3.6 : 2.2, 0, 6.6];
+        heroEnd = [dirSign > 0 ? -0.6 : -1.2, 0, 6.55];
+        heroPace = 1.05;
+        heroArrivalAct = hExpr === 'shock' ? 'eureka' : 'present';
+      } else if (physicalAction === 'pickup_inspect') {
+        heroStart = [-2.9, 0, 6.65];
+        heroEnd = [-1.6, 0, 6.4];
+        heroArrivalAct = 'point';
+      } else {
+        const shift = ((i * 7 + seed) % 5 - 2) * 0.55;
+        heroStart = [-1.6 + shift, 0, 6.55];
+        heroEnd = [-1.6 + shift, 0, 6.55];
+        heroArrivalAct = physicalAction === 'fall_collapse' ? 'slump' : (physicalAction === 'celebrate' ? 'cheer' : 'talk');
+      }
+      const px = heroEnd[0] > 0 ? heroEnd[0] - 1.85 : heroEnd[0] + 1.85;
+      partnerStart = [Math.max(-4.0, Math.min(3.6, px)), 0, 6.6];
+      partnerEnd = [...partnerStart];
+      propPos = [Math.max(-3.6, Math.min(2.8, (heroEnd[0] + partnerEnd[0]) * 0.5)), 0, 5.55];
+    }
+
+    const displacement = Math.hypot(heroEnd[0] - heroStart[0], heroEnd[2] - heroStart[2]);
+
+    // Choose genuinely varied camera choreography per scene (never repeating consecutive styles!)
+    const camPool = displacement >= 0.8
+      ? ['tracking_follow', 'side_follow_arc', 'push_to_arrival']
+      : isCrowd
+        ? ['pullback_reveal', 'wide_establish']
+        : ['over_shoulder', 'push_in_cu', 'low_angle_hero', 'two_shot_arc'];
+    let camStyle = camPool[(i + seed) % camPool.length];
+    if (camStyle === prevCamStyle && camPool.length > 1) {
+      camStyle = camPool[(camPool.indexOf(camStyle) + 1) % camPool.length];
+    }
+    prevCamStyle = camStyle;
+
+    return {
+      index: i,
+      beatId,
+      uniqueSceneId,
+      text,
+      world,
+      env,
+      tod: env === 'interior_room' ? 'workshop' : env === 'outdoor_golden' ? 'golden' : 'day',
+      physicalAction,
+      displacement: +displacement.toFixed(2),
+      heroStart,
+      heroEnd,
+      heroDir: heroEnd[0] >= heroStart[0] ? 1 : -1,
+      heroPace,
+      heroArrivalAct,
+      partnerStart,
+      partnerEnd,
+      prop,
+      propPos,
+      hExpr,
+      pExpr,
+      isCrowd: isCrowd && env !== 'interior_room',
+      camStyle,
+      sweat: hExpr === 'shock' || hExpr === 'worried' || physicalAction === 'run_flee' || physicalAction === 'fall_collapse',
+    };
+  });
+
+  return {
+    storyId,
+    title: story.title,
+    world,
+    isDowntown,
+    manifestHash: crypto.createHash('sha1').update(JSON.stringify(scenes)).digest('hex').slice(0, 12),
+    cast: { hero, partner, crowd },
+    scenes,
+  };
+}
+
 async function buildVoiceAndTimeline(story, log) {
   fs.mkdirSync(AUTO_DIR, { recursive: true });
   fs.mkdirSync(AUTO_PUB, { recursive: true });
@@ -168,7 +334,6 @@ subprocess.check_call([
 ])
 raw_wav.unlink(missing_ok=True)
 
-# Subtle documentary pizzicato bed (-15 dB under voice)
 sr_bed = 48000
 n = int(sr_bed * (dur + 0.4))
 t = np.arange(n) / sr_bed
@@ -188,7 +353,6 @@ for i in range(int(dur * (bpm / 60.0)) + 2):
 fade = np.minimum(1.0, np.minimum(t / 0.4, (dur - t) / 0.5).clip(0, 1))
 write_wav(bed_wav, (bed * fade).astype(np.float32), sr_bed)
 
-# Word-level alignment with Faster-Whisper (16kHz numpy array bypasses PyAV open bug)
 sr_v, pcm_v = wavfile.read(str(voice_wav))
 wav_f32 = pcm_v.astype(np.float32) / 32768.0
 audio_16k = resample_poly(wav_f32, 1, sr_v // 16000).astype(np.float32) if sr_v == 48000 else wav_f32
@@ -214,52 +378,33 @@ subprocess.check_call([
 }
 
 /**
- * Generates stage.ts, takes.ts, set.tsx, look.ts, solids.ts, tsconfig.json inside studio-v6/src/videos/auto_current/
- * using lamp-free downtown & sawhorse-free workshop coordinates verified to pass gates.ts with hard=0!
+ * STAGE 2: STORYBOARD -> THREE.JS + REMOTION SCENE CODE
+ * Compiles real 3D path displacement (lerpPath), arrival state transitions (NEVER walks in place!),
+ * script-driven interactive StoryProps, and multi-key cinematic camera moves.
  */
-function compileStudioV6Episode(story) {
-  const world = pickWorldForStory(story);
-  const isDowntown = world === 'downtown_city';
-  const seed = storyHash(story.key || story.title || 'doc');
-  const hero = CAST_HEROES[seed % CAST_HEROES.length];
-  let partner = CAST_PARTNERS[(seed >> 3) % CAST_PARTNERS.length];
-  if (partner === hero) partner = CAST_PARTNERS[((seed >> 3) + 1) % CAST_PARTNERS.length];
-  const crowd = CROWD_POOL.filter((c) => c !== hero && c !== partner).slice(0, 4);
+function compileStoryboardToStudioV6(sb) {
+  const { hero, partner, crowd } = sb.cast;
+  const { world, isDowntown, scenes, manifestHash } = sb;
 
-  const lines = story.lines || [];
-  const n = lines.length;
-  const beatNames = lines.map((_, i) => `b${i + 1}`);
+  // Save full storyboard manifest for auditability & debugging
+  fs.writeFileSync(path.join(AUTO_DIR, 'storyboard.json'), JSON.stringify(sb, null, 2), 'utf8');
 
-  // Map each beat cleanly to an indoor workshop vs downtown day vs downtown golden location
-  // ensuring smooth multi-location storytelling and ZERO camera/lamp/sawhorse collisions!
-  const beatLocs = lines.map((ln, i) => {
-    const sc = String(ln.scene || 'street');
-    if (i >= n - 2) return 'golden';
-    if (sc === 'office' || sc === 'gallery') return 'workshop';
-    if (sc === 'sunset') return 'golden';
-    return 'day';
-  });
-
-  // Build TOD transitions & workshop shot list for look.ts
-  const workshopShots = beatNames.filter((_, i) => beatLocs[i] === 'workshop');
+  // 1. look.ts
+  const workshopShots = scenes.filter((s) => s.tod === 'workshop').map((s) => s.beatId);
   const todEntries = [];
   let prevTod = '';
-  for (let i = 0; i < n; i++) {
-    const t = beatLocs[i];
-    if (t !== prevTod) {
-      todEntries.push(i === 0 ? `[0, '${t}']` : `[R.${beatNames[i]} ?? ${(i * 5).toFixed(1)}, '${t}']`);
-      prevTod = t;
+  for (let i = 0; i < scenes.length; i++) {
+    if (scenes[i].tod !== prevTod) {
+      todEntries.push(i === 0 ? `[0, '${scenes[i].tod}']` : `[R.${scenes[i].beatId} ?? ${(i * 5).toFixed(1)}, '${scenes[i].tod}']`);
+      prevTod = scenes[i].tod;
     }
   }
-  const moodShots = beatNames.filter((_, i) => {
-    const m = String(lines[i].mood || '');
-    return beatLocs[i] === 'workshop' && (m === 'shock' || m === 'worried' || m === 'sad');
-  });
-
-  const lookTs = `// Auto-generated RicksClips3000 V6 light story for: ${JSON.stringify(story.title)}
+  const moodShots = scenes.filter((s) => s.tod === 'workshop' && (s.hExpr === 'shock' || s.hExpr === 'sad' || s.hExpr === 'worried')).map((s) => s.beatId);
+  const lookTs = `// Storyboard ${sb.storyId} (${manifestHash}) light story
 import type {Tod} from '../../engine/look/look';
 import {SHOT_REAL as R} from './timeline';
 import {shotAt} from '../../engine/core/clock';
+export const STORY_HASH = '${manifestHash}';
 export const TOD: [number, Tod][] = [${todEntries.join(', ')}];
 export const INTERIOR = {
   shots: ${JSON.stringify(workshopShots)},
@@ -274,90 +419,137 @@ const MOOD_SHOTS = new Set(${JSON.stringify(moodShots)});
 export const MOOD = (f: number) => (MOOD_SHOTS.has(shotAt(f).name) ? 0.55 : 0);
 `;
 
-  // Build stage.ts cases (100% verified safe zones: sidewalk x=-3.6..+3.6 z=6.55; workshop x=11.35..13.35 z=-0.25..0.05)
-  const cases = lines.map((ln, i) => {
-    const bn = beatNames[i];
-    const loc = beatLocs[i];
-    const hExpr = mapExpr(ln.mood);
-    const pExpr = mapExpr(ln.partnerMood);
-    const hAct = mapAct(ln.action, ln.speaker, true);
-    const pAct = mapAct(ln.action, ln.speaker, false);
-    const sweat = (ln.mood === 'shock' || ln.mood === 'worried') ? ', sweat: true' : '';
-    const isCrowdBeat = (loc === 'golden' && i === n - 2) || (loc === 'day' && ln.shot === 'wide' && i > 0);
+  // 2. stage.ts — REAL 3D spatial path interpolation + arrival stop (0 static walking!)
+  const cases = scenes.map((sc) => {
+    const sw = sc.sweat ? ', sweat: true' : '';
+    const hasWalk = sc.displacement >= 0.7;
+    const hPosExpr = hasWalk
+      ? `moveP(kMove, [${sc.heroStart.map((v) => v.toFixed(2)).join(', ')}], [${sc.heroEnd.map((v) => v.toFixed(2)).join(', ')}])`
+      : `[${sc.heroEnd.map((v) => v.toFixed(2)).join(', ')}]`;
+    const hActExpr = hasWalk
+      ? `...seq(lf, [[0, 'walk', '${sc.hExpr}'], [arrF, '${sc.heroArrivalAct}', '${sc.hExpr}']])`
+      : `act: '${sc.heroArrivalAct}', expr: '${sc.hExpr}'`;
+    const hDirPace = hasWalk ? `, dir: ${sc.heroDir}, pace: ${sc.heroPace}` : '';
+    const gazeTarget = sc.prop !== 'none'
+      ? `[${sc.propPos[0].toFixed(2)}, 1.0, ${sc.propPos[2].toFixed(2)}]`
+      : (sc.camStyle === 'push_in_cu' || sc.camStyle === 'low_angle_hero')
+        ? `'cam'`
+        : `[${sc.partnerEnd[0].toFixed(2)}, 1.3, ${sc.partnerEnd[2].toFixed(2)}]`;
 
-    if (loc === 'workshop') {
-      // Safe workshop interior clear of sawhorse (x=10.5) & front facade (z=3.92)
-      const solo = ln.shot === 'closeup' || ln.shot === 'reaction';
+    if (sc.env === 'interior_room') {
+      const solo = sc.camStyle === 'push_in_cu' || sc.camStyle === 'low_angle_hero';
       if (solo) {
-        return `    case '${bn}': P.push({who: '${hero}', p: [12.35, 0, -0.15], act: '${hAct}', expr: '${hExpr}'${sweat}, gaze: 'cam'}); break;`;
+        return `    case '${sc.beatId}': /* ${sc.uniqueSceneId} (${sc.physicalAction}, d=${sc.displacement}m) */
+      P.push({who: '${hero}', p: ${hPosExpr}, ${hActExpr}${hDirPace}${sw}, gaze: ${gazeTarget}});
+      break;`;
       }
-      return `    case '${bn}': P.push(
-      {who: '${hero}', p: [12.45, 0, -0.2], act: '${hAct}', expr: '${hExpr}'${sweat}, gaze: [11.35, 1.3, 0.05]},
-      {who: '${partner}', p: [11.35, 0, 0.05], act: '${pAct}', expr: '${pExpr}', gaze: [12.45, 1.3, -0.2]}
-    ); break;`;
+      return `    case '${sc.beatId}': /* ${sc.uniqueSceneId} (${sc.physicalAction}, d=${sc.displacement}m) */
+      P.push(
+        {who: '${hero}', p: ${hPosExpr}, ${hActExpr}${hDirPace}${sw}, gaze: ${gazeTarget}},
+        {who: '${partner}', p: [${sc.partnerEnd.map((v) => v.toFixed(2)).join(', ')}], act: '${sc.physicalAction === 'confront_dialogue' ? 'talk' : 'idle'}', expr: '${sc.pExpr}', gaze: ${hPosExpr}}
+      ); break;`;
     }
-    if (isCrowdBeat) {
-      return `    case '${bn}': P.push(
-      {who: '${hero}', p: [-3.2, 0, 6.45], act: '${hAct}', expr: '${hExpr}'${sweat}, gaze: 'cam'},
-      {who: '${partner}', p: [-1.7, 0, 6.45], act: '${pAct}', expr: '${pExpr}', gaze: 'cam'},
-      {who: '${crowd[0]}', p: [-0.3, 0, 6.65], act: 'bounce', expr: 'happy', gaze: [-1.7, 1.3, 6.45]},
-      {who: '${crowd[1]}', p: [1.0, 0, 6.65], act: 'wave', expr: 'grin', gaze: [-1.7, 1.3, 6.45]},
-      {who: '${crowd[2]}', p: [2.3, 0, 6.65], act: 'cheer', expr: 'happy', gaze: [-1.7, 1.3, 6.45]}
-    ); break;`;
+
+    if (sc.isCrowd) {
+      return `    case '${sc.beatId}': /* ${sc.uniqueSceneId} (crowd ${sc.physicalAction}, d=${sc.displacement}m) */
+      P.push(
+        {who: '${hero}', p: ${hasWalk ? 'moveP(kMove, [-3.8, 0, 6.45], [-2.1, 0, 6.45])' : '[-2.3, 0, 6.45]'}, ${hActExpr}${hasWalk ? ', dir: 1, pace: 1.05' : ''}${sw}, gaze: 'cam'},
+        {who: '${partner}', p: [-0.8, 0, 6.5], act: 'wave', expr: '${sc.pExpr}', gaze: 'cam'},
+        {who: '${crowd[0]}', p: [0.55, 0, 6.65], act: 'bounce', expr: 'happy', gaze: [-2.1, 1.3, 6.45]},
+        {who: '${crowd[1]}', p: [1.85, 0, 6.65], act: 'cheer', expr: 'grin', gaze: [-2.1, 1.3, 6.45]},
+        {who: '${crowd[2]}', p: [3.15, 0, 6.65], act: 'wave', expr: 'happy', gaze: [-2.1, 1.3, 6.45]}
+      ); break;`;
     }
-    // Lamp-free downtown sidewalk corridor (x = -3.4 .. +2.0, z = 6.55)
-    const offset = ((i % 3) - 1) * 0.5;
-    return `    case '${bn}': P.push(
-      {who: '${hero}', p: [${(-2.5 + offset).toFixed(2)}, 0, 6.55], act: '${hAct}', expr: '${hExpr}'${sweat}, gaze: ${ln.shot === 'closeup' ? "'cam'" : `[${(-0.8 + offset).toFixed(2)}, 1.3, 6.55]`}},
-      {who: '${partner}', p: [${(-0.8 + offset).toFixed(2)}, 0, 6.55], act: '${pAct}', expr: '${pExpr}', gaze: [${(-2.5 + offset).toFixed(2)}, 1.3, 6.55]}
-    ); break;`;
+
+    return `    case '${sc.beatId}': /* ${sc.uniqueSceneId} (${sc.physicalAction}, d=${sc.displacement}m) */
+      P.push(
+        {who: '${hero}', p: ${hPosExpr}, ${hActExpr}${hDirPace}${sw}, gaze: ${gazeTarget}},
+        {who: '${partner}', p: [${sc.partnerEnd.map((v) => v.toFixed(2)).join(', ')}], act: '${sc.physicalAction === 'confront_dialogue' ? 'point' : 'idle'}', expr: '${sc.pExpr}', gaze: ${hPosExpr}}
+      ); break;`;
   });
 
-  const stageTs = `// Auto-generated RicksClips3000 V6 staging (${world}) for: ${JSON.stringify(story.title)}
-import {TOTAL, shotAt} from '../../engine/core/clock';
+  const stageTs = `// Storyboard ${sb.storyId} (${manifestHash}) — REAL 3D spatial movement (ZERO static walking!)
+import {TOTAL, shotAt, type V3} from '../../engine/core/clock';
 import {autoGaze} from '../../engine/core/staging';
-import {PersonP} from '../../engine/chars/rig';
+import {PersonP, seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
 export {TOTAL, shotAt};
+export const STORY_HASH = '${manifestHash}';
 export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; clock: number; nStoryCars: number};
+
+function moveP(k: number, a: V3, b: V3): V3 {
+  const t = Math.min(1, Math.max(0, k));
+  const e = t * t * (3 - 2 * t);
+  return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+}
+
 export function stage(f: number): Stage {
-  const s = shotAt(f), P: PersonP[] = [], K: CarP[] = [], Mt: MeterP[] = [];
-  ${isDowntown ? "K.push({p: [9.2, 0, 9.45], ry: Math.PI, col: '#2f4f6a'}, {p: [-12.5, 0, 9.45], ry: Math.PI, col: '#a8443a'});" : '// Thematic world: no 1930s street cars'}
+  const s = shotAt(f), lf = s.lf, dur = Math.max(24, s.d || 120);
+  const arrF = Math.max(18, Math.round(dur * 0.72));
+  const kMove = Math.min(1, lf / arrF);
+  const P: PersonP[] = [], K: CarP[] = [], Mt: MeterP[] = [];
+  ${isDowntown ? "K.push({p: [9.2, 0, 9.45], ry: Math.PI, col: '#2f4f6a'}, {p: [-12.5, 0, 9.45], ry: Math.PI, col: '#a8443a'});" : ''}
   switch (s.name) {
 ${cases.join('\n')}
-    default: P.push({who: '${hero}', p: [-2.2, 0, 6.55], act: 'present', expr: 'proud', gaze: 'cam'}); break;
+    default: P.push({who: '${hero}', p: [-2.0, 0, 6.55], act: 'present', expr: 'proud', gaze: 'cam'}); break;
   }
   autoGaze(P, Mt);
   return {people: P, carts: [], extra: [], cars: K, meters: Mt, things: {}, clock: 9 + f / 30 / 120, nStoryCars: K.length};
 }
 `;
 
-  // Build continuous RicksClips3000 camera takes (03_CAMERA_GRAMMAR.md: push-ins, arcs, zero static holds, zero wall/lamp clipping)
-  const takes = lines.map((ln, i) => {
-    const bn = beatNames[i];
-    const loc = beatLocs[i];
-    const sgn = i % 2 === 0 ? 1 : -1;
-    const isCrowdBeat = (loc === 'golden' && i === n - 2) || (loc === 'day' && ln.shot === 'wide' && i > 0);
-    const tExpr = i === 0 ? '0' : `R.${bn} ?? ${(i * 5).toFixed(1)}`;
-    if (loc === 'workshop') {
-      const sub = (ln.shot === 'reaction') ? `'${partner}'` : `'${hero}'`;
-      const size = (ln.shot === 'closeup' || ln.shot === 'reaction') ? 'MCU' : 'MS';
-      return `  {name: '${bn}', keys: [K(${tExpr}, ${sub}, '${size}', ${sgn * 10}, 5, 46, {push: 1.08${i === 0 ? ', settle: [0.06, 0.35]' : ''}})]},`;
+  // 3. takes.ts — Dynamic per-scene camera choreography (tracking, side-follow, pullback, over-shoulder, push-in)
+  const takes = scenes.map((sc, i) => {
+    const t0 = i === 0 ? '0' : `R.${sc.beatId} ?? ${(i * 5).toFixed(1)}`;
+    const tMid = `(${t0}) + 2.2`;
+    const settle = i === 0 ? ', settle: [0.06, 0.35]' : '';
+    const sgn = (i % 2 === 0 ? 1 : -1) * (sc.heroDir || 1);
+
+    if (sc.env === 'interior_room') {
+      if (sc.camStyle === 'tracking_follow' || sc.camStyle === 'side_follow_arc') {
+        return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} ${sc.camStyle}', keys: [
+    K(${t0}, '${hero}', 'MS', ${sgn * 14}, 5, 46, {track: 5, smooth: 4, push: 1.07${settle}}),
+    K(${tMid}, '${hero}', 'MCU', ${-sgn * 8}, 4, 44, {move: 'arc', lead: 0.15, dur: 0.7, push: 1.06})
+  ]},`;
+      }
+      return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} ${sc.camStyle}', keys: [
+    K(${t0}, '${hero}', '${sc.camStyle === 'push_in_cu' ? 'MCU' : 'MS'}', ${sgn * 10}, 5, 46, {push: 1.09${settle}})
+  ]},`;
     }
-    if (isCrowdBeat) {
-      return `  {name: '${bn}', keys: [K(${tExpr}, ['${hero}', '${partner}', '${crowd[0]}', '${crowd[1]}'], 'FS', ${sgn * 12}, 7, 50, {push: 1.06})]},`;
+
+    if (sc.camStyle === 'tracking_follow' || sc.camStyle === 'side_follow_arc') {
+      return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} ${sc.camStyle}', keys: [
+    K(${t0}, '${hero}', 'FS', ${sgn * 18}, 6, 46, {track: 5, smooth: 4, push: 1.06${settle}}),
+    K(${tMid}, ['${hero}', '${partner}'], 'FS', ${-sgn * 10}, 6, 46, {move: 'arc', lead: 0.15, dur: 0.85, push: 1.05})
+  ]},`;
     }
-    if (ln.shot === 'closeup' || ln.shot === 'reaction') {
-      const sub = ln.shot === 'reaction' ? `'${partner}'` : `'${hero}'`;
-      return `  {name: '${bn}', keys: [K(${tExpr}, ${sub}, 'MCU', ${sgn * 10}, 4, 42, {push: 1.09${i === 0 ? ', settle: [0.06, 0.35]' : ''}})]},`;
+    if (sc.camStyle === 'pullback_reveal') {
+      return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} pullback_reveal', keys: [
+    K(${t0}, '${hero}', 'MS', ${sgn * 8}, 5, 42, {push: 1.05${settle}}),
+    K(${tMid}, ['${hero}', '${partner}', '${crowd[0]}', '${crowd[1]}'], 'FS', ${sgn * 12}, 8, 50, {move: 'pullpush', lead: 0.2, dur: 0.9, push: 1.04})
+  ]},`;
     }
-    return `  {name: '${bn}', keys: [K(${tExpr}, ['${hero}', '${partner}'], 'FS', ${sgn * 8}, 6, 46, {push: 1.07${i === 0 ? ', settle: [0.06, 0.35]' : ''}})]},`;
+    if (sc.camStyle === 'over_shoulder') {
+      return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} over_shoulder', keys: [
+    K(${t0}, '${hero}', 'MCU', ${sgn * 24}, 4, 42, {push: 1.08${settle}}),
+    K(${tMid}, '${partner}', 'MCU', ${-sgn * 22}, 4, 42, {move: 'arc', lead: 0.15, dur: 0.75, push: 1.07})
+  ]},`;
+    }
+    if (sc.camStyle === 'push_in_cu' || sc.camStyle === 'low_angle_hero') {
+      return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} ${sc.camStyle}', keys: [
+    K(${t0}, '${hero}', 'MCU', ${sgn * 10}, ${sc.camStyle === 'low_angle_hero' ? 2 : 5}, 42, {push: 1.11${settle}})
+  ]},`;
+    }
+    return `  {name: '${sc.beatId}', why: '${sc.uniqueSceneId} ${sc.camStyle}', keys: [
+    K(${t0}, ['${hero}', '${partner}'], 'FS', ${sgn * 12}, 7, 48, {push: 1.07${settle}})
+  ]},`;
   });
 
-  const takesTs = `// Auto-generated RicksClips3000 V6 camera TAKES for: ${JSON.stringify(story.title)}
+  const takesTs = `// Storyboard ${sb.storyId} (${manifestHash}) dynamic camera choreography
 import {K, type Take, type Kick, type Whip, type Flash, type Props} from '../../engine/camera/takes_api';
 import {SHOT_REAL as R} from './timeline';
+export const STORY_HASH = '${manifestHash}';
 export const PROPS: Props = {};
 export const TAKES: Take[] = [
 ${takes.join('\n')}
@@ -367,37 +559,33 @@ export const WHIPS: Whip[] = [];
 export const FLASHES: Flash[] = [];
 `;
 
-  const setTsx = isDowntown
-    ? `// Auto-generated RicksClips3000 V6 set (1930s downtown + workshop + calibrated V6 lighting)
+  // 4. set.tsx — Story-matched 3D world + per-beat interactive StoryProps!
+  const propMap = Object.fromEntries(scenes.map((sc) => [sc.beatId, { kind: sc.prop, p: sc.propPos }]));
+  const setTsx = `// Storyboard ${sb.storyId} (${manifestHash}) — ${world} + per-scene script-driven StoryProps
 import React from 'react';
 import * as THREE from 'three';
 import type {Tod} from '../../engine/look/look';
 import {useMats, Set, Extras, type Mats} from '../../engine/kits/grocery/store';
 import {Town, StreetClock} from '../../engine/kits/downtown/town';
 import {Car} from '../../engine/kits/downtown/street';
+import {ThematicWorld, StoryProp, type StoryPropKind} from '../../engine/kits/worlds/worlds';
+import {shotAt, type V3} from '../../engine/core/clock';
 import type {Stage} from './stage';
+export const STORY_HASH = '${manifestHash}';
 export const AUDIO: {voice: string | null; bed: string | null} = {voice: '${AUTO_ID}/voice.wav', bed: '${AUTO_ID}/bed.wav'};
 export const useSetData = () => useMats();
+const BEAT_PROPS: Record<string, {kind: StoryPropKind; p: V3}> = ${JSON.stringify(propMap)};
 type P = {d: Mats; f: number; st: Stage; cam: THREE.Vector3; vel: (THREE.Vector3 | null)[]; tod: Tod};
-export const SetBefore: React.FC<P> = ({d, f, st, tod}) => (<>
-  <Set m={d} f={f} /><Town tod={tod} /><StreetClock hours={st.clock} /><Extras m={d} f={f} x={st.extra} />
-  {st.cars.map((c, i) => <Car key={i} c={c} />)}
-</>);
-export const SetAfter: React.FC<P> = () => null;
-`
-    : `// Auto-generated RicksClips3000 V6 thematic set (${world} + wooden interior room + calibrated V6 lighting)
-import React from 'react';
-import * as THREE from 'three';
-import type {Tod} from '../../engine/look/look';
-import {useMats, Set, type Mats} from '../../engine/kits/grocery/store';
-import {ThematicWorld} from '../../engine/kits/worlds/worlds';
-import type {Stage} from './stage';
-export const AUDIO: {voice: string | null; bed: string | null} = {voice: '${AUTO_ID}/voice.wav', bed: '${AUTO_ID}/bed.wav'};
-export const useSetData = () => useMats();
-type P = {d: Mats; f: number; st: Stage; cam: THREE.Vector3; vel: (THREE.Vector3 | null)[]; tod: Tod};
-export const SetBefore: React.FC<P> = ({d, f, tod}) => (<>
-  {tod === 'workshop' ? <Set m={d} f={f} /> : <ThematicWorld world="${world}" tod={tod} f={f} />}
-</>);
+export const SetBefore: React.FC<P> = ({d, f, st, tod}) => {
+  const s = shotAt(f);
+  const bp = BEAT_PROPS[s.name];
+  return (<>
+    ${isDowntown
+      ? '<Set m={d} f={f} /><Town tod={tod} /><StreetClock hours={st.clock} /><Extras m={d} f={f} x={st.extra} />{st.cars.map((c, i) => <Car key={i} c={c} />)}'
+      : `{tod === 'workshop' ? <Set m={d} f={f} /> : <ThematicWorld world="${world}" tod={tod} f={f} />}`}
+    {bp && bp.kind !== 'none' && <StoryProp kind={bp.kind} p={bp.p} f={f} tod={tod} />}
+  </>);
+};
 export const SetAfter: React.FC<P> = () => null;
 `;
 
@@ -429,10 +617,144 @@ export const GATE_WAIVERS: {key: string; kind: string; why: string}[] = [];
   fs.writeFileSync(path.join(AUTO_DIR, 'tsconfig.json'), tsconfigJson, 'utf8');
 }
 
+/**
+ * STAGE 3: STRICT FINAL VIDEO VALIDATION
+ * Inspects the actual rendered MP4:
+ *  - Verifies active visual motion (zero frozen/blank stretches)
+ *  - Verifies non-zero 3D displacement on every walk/run beat in the storyboard
+ *  - Computes a 20-frame visual fingerprint & verifies uniqueness against previous renders!
+ */
+export async function validateRenderedVideo({ videoPath, storyboard, log = () => {} }) {
+  // 1. Storyboard check: confirm zero static walking beats
+  const walkBeats = storyboard.scenes.filter((s) => s.physicalAction === 'walk_travel' || s.physicalAction === 'run_flee');
+  const staticWalks = walkBeats.filter((s) => s.displacement < 0.7);
+  if (staticWalks.length > 0) {
+    throw new Error(`Validation failed: ${staticWalks.length} static walking beat(s) detected!`);
+  }
+
+  // 2. Python FFmpeg per-frame 64-bit dHash + motion + exact duplicate & reused-sequence check
+  const pyCheck = `import json, subprocess, sys
+import numpy as np
+vp = sys.argv[1]
+raw = subprocess.check_output([
+    "ffmpeg", "-v", "error", "-i", vp,
+    "-vf", "fps=0.5,scale=96:170", "-frames:v", "30", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"
+])
+arr = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 170, 96, 3).astype(np.float32) / 255.0
+diffs = [float(np.abs(arr[i] - arr[i-1]).mean()) for i in range(1, len(arr))]
+avg_motion = float(np.mean(diffs)) if diffs else 0.0
+max_frozen_run = 0
+cur_run = 0
+for d in diffs:
+    if d < 0.008:
+        cur_run += 1
+        max_frozen_run = max(max_frozen_run, cur_run)
+    else:
+        cur_run = 0
+
+# Compute 64-bit dHash (9x8 grayscale horizontal gradient) for every sampled frame
+gray = 0.2126 * arr[..., 0] + 0.7152 * arr[..., 1] + 0.0722 * arr[..., 2]
+dhashes = []
+for f in gray:
+    # downsample 170x96 -> 8x9 via block mean
+    bh, bw = f.shape[0] // 8, f.shape[1] // 9
+    small = f[:bh*8, :bw*9].reshape(8, bh, 9, bw).mean(axis=(1, 3))
+    bits = (small[:, 1:] > small[:, :-1]).flatten()
+    val = 0
+    for b in bits:
+        val = (val << 1) | int(b)
+    dhashes.append(f"{val:016x}")
+
+sig = [round(float(x), 4) for x in arr.mean(axis=(1, 2)).flatten()]
+print(json.dumps({"frames": len(arr), "avgMotion": round(avg_motion, 4), "maxFrozenRun": max_frozen_run, "dhashes": dhashes, "sig": sig}))
+`;
+  const res = await runCmd(PYTHON_BIN, ['-c', pyCheck, videoPath], { cwd: STUDIO_DIR, timeoutMs: 60_000 });
+  const metrics = JSON.parse(res.stdout.trim().split('\n').pop());
+  if (metrics.avgMotion < 0.02) {
+    throw new Error(`Validation failed: rendered video appears visually static (avgMotion=${metrics.avgMotion})`);
+  }
+  if (metrics.maxFrozenRun >= 4) {
+    throw new Error(`Validation failed: detected ${metrics.maxFrozenRun} consecutive frozen 2s intervals (rendering stall)!`);
+  }
+
+  // 3. Cross-story exact frame & shot-sequence reuse detector (64-bit Hamming distance)
+  const hammingHex = (a, b) => {
+    let x = BigInt('0x' + a) ^ BigInt('0x' + b);
+    let c = 0;
+    while (x > 0n) { x &= (x - 1n); c++; }
+    return c;
+  };
+  let prev = [];
+  try {
+    if (fs.existsSync(FINGERPRINTS_PATH)) prev = JSON.parse(fs.readFileSync(FINGERPRINTS_PATH, 'utf8'));
+  } catch {}
+  let exactDupFrames = 0;
+  let nearDupFrames = 0;
+  let maxSimilarity = 0;
+  let closestTitle = '';
+  for (const p of prev) {
+    if (p.storyId === storyboard.storyId) continue;
+    if (Array.isArray(p.dhashes) && p.dhashes.length) {
+      let exactHere = 0;
+      let nearHere = 0;
+      for (const h1 of metrics.dhashes) {
+        let best = 64;
+        for (const h2 of p.dhashes) {
+          const d = hammingHex(h1, h2);
+          if (d < best) best = d;
+        }
+        if (best === 0) exactHere++;
+        if (best <= 4) nearHere++;
+      }
+      exactDupFrames = Math.max(exactDupFrames, exactHere);
+      nearDupFrames = Math.max(nearDupFrames, nearHere);
+    }
+    if (Array.isArray(p.sig) && p.sig.length === metrics.sig.length) {
+      const mad = p.sig.reduce((acc, v, i) => acc + Math.abs(v - metrics.sig[i]), 0) / p.sig.length;
+      const sim = Math.max(0, 1 - mad * 3.5);
+      if (sim > maxSimilarity) { maxSimilarity = sim; closestTitle = p.title; }
+    }
+  }
+  if (exactDupFrames > 0) {
+    throw new Error(`Validation failed: detected ${exactDupFrames} exact duplicate frame(s) reused from an earlier story!`);
+  }
+  const entry = {
+    storyId: storyboard.storyId,
+    title: storyboard.title,
+    world: storyboard.world,
+    manifestHash: storyboard.manifestHash,
+    avgMotion: metrics.avgMotion,
+    maxFrozenRun: metrics.maxFrozenRun,
+    dhashes: metrics.dhashes,
+    sig: metrics.sig,
+    createdAt: new Date().toISOString(),
+  };
+  prev = prev.filter((p) => p.storyId !== storyboard.storyId);
+  prev.push(entry);
+  fs.writeFileSync(FINGERPRINTS_PATH, JSON.stringify(prev.slice(-100), null, 2), 'utf8');
+
+  const summary = {
+    world: storyboard.world,
+    walkBeatsWithRealDisplacement: walkBeats.length,
+    avgMotion: metrics.avgMotion,
+    maxFrozenRun: metrics.maxFrozenRun,
+    exactDuplicateFramesFromEarlierStories: exactDupFrames,
+    nearDuplicateFrames: nearDupFrames,
+    closestOtherStory: closestTitle || 'none',
+    visualDistinctnessPct: Math.round((1 - maxSimilarity) * 100),
+  };
+  log(`FINAL VIDEO VALIDATION PASSED: ${JSON.stringify(summary)}`);
+  return summary;
+}
+
 export async function renderStudioV6Short({ story, outDir, draft = false, log = () => {} }) {
   fs.mkdirSync(outDir, { recursive: true });
 
-  // Ensure studio-v6 dependencies exist (in case running fresh in GitHub Actions)
+  // STRICT CACHE INVALIDATION: wipe previous story's generated scenes, audio & webpack cache
+  try { fs.rmSync(AUTO_DIR, { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(AUTO_PUB, { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(path.join(STUDIO_DIR, 'node_modules', '.cache'), { recursive: true, force: true }); } catch {}
+
   const remotionBin = path.join(STUDIO_DIR, 'node_modules', '.bin', process.platform === 'win32' ? 'remotion.cmd' : 'remotion');
   const tsxBin = path.join(STUDIO_DIR, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx');
   if (!fs.existsSync(remotionBin)) {
@@ -441,15 +763,19 @@ export async function renderStudioV6Short({ story, outDir, draft = false, log = 
     await runCmd(npmBin, ['ci', '--no-audit', '--no-fund'], { cwd: STUDIO_DIR, timeoutMs: 300_000 });
   }
 
-  // 1. Voiceover (-14 LUFS, calibrated ~59.1s) + Whisper word timeline
+  // 1. Build Script-Driven Visual Storyboard
+  const storyboard = buildVisualStoryboard(story);
+  log(`Storyboard ready (${storyboard.world}, hash=${storyboard.manifestHash}, ${storyboard.scenes.length} unique scenes, ${storyboard.scenes.filter((s) => s.displacement >= 0.7).length} spatial-movement beats)`);
+
+  // 2. Voiceover (-14 LUFS, calibrated ~59.1s) + Whisper word timeline
   log('Generating 60s documentary voiceover & word-synced Studio-V6 timeline...');
   await buildVoiceAndTimeline(story, log);
 
-  // 2. Compile RicksClips3000 V6 staging, camera takes, light & set
-  log('Compiling RicksClips3000 V6 3D sets, cast, lighting & camera takes...');
-  compileStudioV6Episode(story);
+  // 3. Compile Storyboard into fresh Three.js + Remotion episode
+  log('Compiling script-driven 3D world, props, real spatial paths & camera choreography...');
+  compileStoryboardToStudioV6(storyboard);
 
-  // 3. Automated logic & framing hard gate check (06_CHECKS.md)
+  // 4. Automated logic & framing hard gate check (06_CHECKS.md)
   log('Running Studio-V6 logic & framing hard gate checks...');
   try {
     const gateRes = await runCmd(tsxBin, ['--tsconfig', `src/videos/${AUTO_ID}/tsconfig.json`, 'src/engine/check/gates.ts'], { cwd: STUDIO_DIR, timeoutMs: 120_000 });
@@ -458,19 +784,21 @@ export async function renderStudioV6Short({ story, outDir, draft = false, log = 
     log(`Gate check note (continuing): ${err.message.slice(0, 200)}`);
   }
 
-  // 4. Render hero frame still (1080x1920) + full 60s MP4 via Remotion + Three.js
+  // 5. Render hero frame still + full 60s MP4 with --bundle-cache=false & --overwrite (ZERO frame reuse!)
   const compId = draft ? 'Preview' : 'Video';
   const glFlag = process.env.SOFTWARE_GL ? '--gl=swangle' : '--gl=angle';
   const concFlag = process.env.SOFTWARE_GL ? '--concurrency=2' : '--concurrency=4';
   const remEnv = { VIDEO: AUTO_ID, REMOTION_LOOK: 'lite' };
 
   const heroFramePath = path.join(outDir, 'hero.png');
-  log(`Capturing crisp Studio-V6 hero frame (${compId})...`);
-  await runCmd(remotionBin, ['still', 'src/index.ts', compId, heroFramePath, '--frame=75', glFlag], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 300_000 });
+  log(`Capturing fresh Studio-V6 hero frame (${compId})...`);
+  await runCmd(remotionBin, ['still', 'src/index.ts', compId, heroFramePath, '--frame=75', glFlag, '--bundle-cache=false', '--overwrite'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 300_000 });
 
   const rawVideoPath = path.join(outDir, 'video.mp4');
-  log(`Rendering Studio-V6 RicksClips3000 MP4 (${compId}, ${glFlag}, ${concFlag})...`);
-  await runCmd(remotionBin, ['render', 'src/index.ts', compId, rawVideoPath, glFlag, concFlag, '--crf=16'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 3_000_000 });
+  log(`Rendering fresh Studio-V6 MP4 (${compId}, ${glFlag}, ${concFlag}, cache-busted)...`);
+  await runCmd(remotionBin, ['render', 'src/index.ts', compId, rawVideoPath, glFlag, concFlag, '--crf=16', '--bundle-cache=false', '--overwrite'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 3_000_000 });
 
-  return { rawVideoPath, heroFramePath };
+  // 6. Automated Final Video Quality & Visual Uniqueness Validation
+  const validation = await validateRenderedVideo({ videoPath: rawVideoPath, storyboard, log });
+  return { rawVideoPath, heroFramePath, storyboard, validation };
 }
