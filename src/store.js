@@ -383,10 +383,18 @@ export function markStoryUsed(key, title = '', storyMeta = null) {
     const opening = Array.isArray(storyMeta.lines)
       ? String(storyMeta.lines[0]?.text || '').slice(0, 160)
       : String(storyMeta.opening || '').slice(0, 160);
+    const openingScene = Array.isArray(storyMeta.lines)
+      ? String(storyMeta.lines[0]?.scene || '')
+      : String(storyMeta.openingScene || '');
+    const scenesUsed = Array.isArray(storyMeta.lines)
+      ? [...new Set(storyMeta.lines.map((l) => l.scene).filter(Boolean))]
+      : [];
     const entry = {
       id: storyMeta.key || key || ('story-' + crypto.randomBytes(5).toString('hex')),
       title: storyMeta.title || title || '',
       opening,
+      openingScene,
+      scenesUsed,
       genre: storyMeta.genre || '',
       summary: String(storyMeta.summary || '').slice(0, 260),
       characters: Array.isArray(storyMeta.mainCharacters)

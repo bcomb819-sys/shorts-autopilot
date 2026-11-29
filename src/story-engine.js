@@ -85,7 +85,7 @@ const STYLE_SCHEMAS = {
 };
 
 const BANNED_OPENER_RE = /^(hi\b|hey\b|hello\b|welcome\b|good morning|once upon a time|did you know|have you ever wondered|today we|in this video|let me tell you|imagine this)/i;
-const BANNED_TROPE_RE = /\b(lottery ticket|won the lottery|winning lottery|greedy shopkeeper|arrogant billionaire|rich man mocked|poor beggar|instant karma|revenge on (his|her|their) boss)\b/i;
+const BANNED_TROPE_RE = /\b(lottery ticket|won the lottery|winning lottery|greedy shopkeeper|arrogant billionaire|secret billionaire|secret millionaire|rich man mocked|poor beggar|instant karma|revenge on (his|her|their) boss|coffee shop mix-?up|wrong coffee order|lost wallet|wrong package delivery|noisy neighbor|forgot (his|her|their) anniversary|magic lamp|time machine|talking dog|talking cat|midnight piano)\b/i;
 const BANNED_CLIFFHANGER_RE = /\b(to be continued|part two|part 2|stay tuned|find out next|what happens next|subscribe for|follow for part|comment what you think happens)\b|\.\.\.\s*$/i;
 
 const NAME_POOL = [
@@ -96,36 +96,36 @@ const NAME_POOL = [
 ];
 
 const SETTING_POOL = [
-  'a bustling weekend flea market',
-  'a sunny harbour commuter ferry',
-  'a retro neon bowling alley',
-  'a snowy mountain ski-lodge cafe',
-  'a rooftop community vegetable garden',
-  'a vintage vinyl record shop',
-  'a packed cross-country train dining car',
-  'a lively neighborhood dog park',
-  'a sunlit botanical glasshouse',
-  'a windy coastal lighthouse pier',
-  'a crowded airport baggage carousel',
-  'a bright corner laundromat',
-  'a suburban neighborhood hardware store',
-  'a colorful Saturday farmers market',
-  'a cozy trivia-night neighborhood pub',
-  'a quiet city library map archive',
-  'a crowded cinema popcorn lobby',
-  'a breezy seaside boardwalk ice-cream stand',
-  'a busy wedding-tailor alteration shop',
-  'a friendly neighborhood bicycle workshop',
-  'a warm early-morning sourdough bakery',
-  'a quirky secondhand bookstore',
-  'a sunny public swimming pool deck',
+  'an old alpine mountain cable-car station',
+  'a floating riverboat jazz stage',
+  'a glass-bottom harbour tour boat',
+  'a rooftop pigeon-racing coop',
+  'an underground salt-mine museum',
+  'a vintage clockmaker attic workshop',
+  'a snowy polar weather outpost',
+  'a steep cliffside funicular railway',
+  'a windy coastal lighthouse fog-bell tower',
+  'a restored steam-train dining car',
+  'a retro neon midnight arcade',
+  'a breezy seaside puppet theater',
+  'a grand symphony orchestra backstage pit',
+  'a dawn hot-air balloon launch meadow',
+  'a maritime sunken-ship auction hall',
+  'an underground botanical seed vault',
+  'an antique wooden carousel repair barn',
+  'a foggy coastal oyster pier',
+  'a sunlit hilltop weather observatory',
   'a domed city planetarium',
-  'a messy community pottery studio',
-  'a glowing 24-hour highway diner',
-  'a snowy suburban cul-de-sac',
-  'a lively charity art auction hall',
-  'a colorful pet grooming salon',
-  'a sunny park chess pavilion',
+  'a bustling weekend antique flea market',
+  'a crowded airport lost-luggage vault',
+  'a sunlit botanical glasshouse',
+  'a quiet city library rare-map archive',
+  'a quirky neighborhood bicycle repair garage',
+  'a bustling wedding-tailor alteration shop',
+  'a messy community pottery kiln studio',
+  'a snowy mountain ski-lodge gondola deck',
+  'a vintage vinyl pressing workshop',
+  'a sunlit park giant-chess pavilion',
 ];
 
 function recentCharacterNames(storyMemory, limit = 16) {
@@ -386,10 +386,29 @@ export function evaluateStoryQuality(story) {
   }
 
   const distinctShots = new Set(story.lines.map((l) => l.shot)).size;
-  if (distinctShots < 2) issues.push('Needs varied camera framing (wide, medium, closeup, reaction)');
+  if (distinctShots < 3) issues.push('Needs varied camera framing (at least 3 of: wide, medium, closeup, reaction)');
 
   const distinctMoods = new Set(story.lines.map((l) => l.mood)).size;
-  if (distinctMoods < 2) issues.push('Characters need expressive emotional variety across scenes');
+  if (distinctMoods < 3) issues.push('Characters need expressive emotional variety across scenes');
+
+  // Strict NO-REPEATED-SCENES gate: require >= 3 distinct scenes, max 4 beats in a row per scene,
+  // and never open on the exact same scene as the previous story!
+  const distinctScenes = new Set(story.lines.map((l) => l.scene).filter(Boolean)).size;
+  if (distinctScenes < 3) {
+    issues.push(`Only ${distinctScenes} scene(s) used — must move across at least 3 distinct scenes so visuals never repeat`);
+  }
+  let runLen = 1, maxRun = 1;
+  for (let i = 1; i < story.lines.length; i++) {
+    runLen = story.lines[i].scene === story.lines[i - 1].scene ? runLen + 1 : 1;
+    if (runLen > maxRun) maxRun = runLen;
+  }
+  if (maxRun > 4) {
+    issues.push(`Scene "${story.lines.find((_, idx) => idx > 0)?.scene}" repeats for ${maxRun} beats in a row (max 4 per scene)`);
+  }
+  const lastOpeningScene = (st.storyMemory || []).slice(-1)[0]?.openingScene || '';
+  if (lastOpeningScene && story.lines[0]?.scene === lastOpeningScene) {
+    issues.push(`Opening scene "${lastOpeningScene}" repeats the previous story's opening scene — start in a different scene`);
+  }
 
   if (!story.summary || !story.centralConflict || !story.twist || !story.ending) {
     issues.push('Missing structured plot metadata (summary, centralConflict, twist, ending)');
@@ -418,17 +437,21 @@ export function evaluateStoryQuality(story) {
 function buildMiniMoviePrompt(styleId, genreObj, storyMemory, usedTitles, attempt = 1) {
   const schema = STYLE_SCHEMAS[styleId] || STYLE_SCHEMAS['tall-tale'];
   const { heroName, partnerName, settingSeed, bannedNames } = pickFreshCastAndSetting(storyMemory, attempt);
+  const recentOpenScenes = (storyMemory || []).slice(-2).map((m) => m.openingScene).filter(Boolean);
+  const freshOpenChoices = schema.scenes.filter((s) => !recentOpenScenes.includes(s));
+  const preferredOpenScene = (freshOpenChoices.length ? freshOpenChoices : schema.scenes)[attempt % (freshOpenChoices.length || schema.scenes.length)];
   const memoryBlock = (storyMemory || []).slice(-35).map((m) =>
     `- "${m.title}" [${m.genre || 'story'} @ ${m.setting || 'unknown'}]: ${m.conflict || m.summary} | Twist: ${m.twist || m.ending}`,
   ).join('\n');
   const titleBlock = (usedTitles || []).slice(-60).join(' | ');
 
   return `You are the showrunner and writer of a viral 60-second animated cartoon mini-movie studio (think snappy, colourful 3D cartoon storytelling with witty narration, hilarious deadpan character dialogue, clever visual gags, and jaw-dropping double twists).
-Create ONE 100% ORIGINAL, genuinely funny, gripping, or heartwarming 60-SECOND animated mini-movie for international viewers (US, UK, Canada, Australia).
+Create ONE 100% ORIGINAL, UNCOMMON, surprising, non-generic 60-SECOND animated mini-movie for international viewers (US, UK, Canada, Australia).
 
 Visual presentation: ${schema.visualStyle}
 Assigned Genre for this episode: ${genreObj.label} — ${genreObj.desc}
-Fresh Setting Inspiration (build an original plot here): ${settingSeed}
+Fresh Uncommon Setting Inspiration (build an original, surprising plot here): ${settingSeed}
+Mandatory Opening Scene (DO NOT reuse previous opening scenes ${recentOpenScenes.join(', ') || 'none'}): Start Beat 1 in scene "${preferredOpenScene}", then move smoothly through AT LEAST 3–4 DIFFERENT scenes (${schema.scenes.join(', ')}) with max 3–4 beats per scene so NO scene ever feels repeated!
 Fresh Unused Lead Names (use these two names so characters never repeat): Hero = "${heroName}", Partner = "${partnerName}"
 Recently used character names (DO NOT REUSE): ${bannedNames.join(', ') || 'none'}
 Fresh creative seed: #${attempt}-${Date.now() % 9973}
@@ -628,7 +651,7 @@ export async function generateUniqueStory(styleId, { forceSource = null, genre =
           return { story, generatedBy: `gemini:${st.settings.geminiModel}` };
         }
         // Keep best non-duplicate candidate only if every issue was just mild word-count variance
-        const hardFail = qc.issues.some((i) => /duplicate|similar|banned|missing|cliffhanger|ending|question|already used/i.test(i));
+        const hardFail = qc.issues.some((i) => /duplicate|similar|banned|missing|cliffhanger|ending|question|already used|scene|repeats/i.test(i));
         if (!hardFail && (!bestFallback || Math.abs(qc.wordCount - 145) < Math.abs(bestFallback.wordCount - 145))) {
           bestFallback = story;
         }
