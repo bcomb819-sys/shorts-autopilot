@@ -277,18 +277,33 @@ export function buildShots(E) {
         const showPartner = sc.shot === 'wide' || sc.shot === 'reaction' || isPartner;
         w.partner.group.visible = showPartner;
 
-        const hx = showPartner ? -0.78 : 0.0;
-        const px = 0.82;
-        const hz = 0.25;
-        const pz = 0.15;
+        const baseHx = showPartner ? -0.78 : 0.0;
+        const basePx = 0.82;
+        const baseHz = 0.25;
+        const basePz = 0.15;
+
+        // Real 3D spatial movement so characters walk/move across the set instead of staying fixed in place
+        const isMoving = sc.action === 'walk' || sc.action === 'run';
+        const enterK = Math.min(1, k * 2.2);
+        const sideDir = idx % 2 === 0 ? 1 : -1;
+        const hx = isMoving
+          ? lerp(baseHx - sideDir * 1.4, baseHx + sideDir * 0.9, ek)
+          : lerp(baseHx - sideDir * 0.55, baseHx, eo(enterK)) + Math.sin(t * 1.2) * 0.08;
+        const hz = isMoving
+          ? lerp(baseHz + 0.8, baseHz - 0.5, ek)
+          : baseHz + Math.cos(t * 0.9) * 0.06;
+        const px = showPartner
+          ? lerp(basePx + sideDir * 0.45, basePx, eo(enterK)) - Math.sin(t * 1.1) * 0.06
+          : basePx;
+        const pz = basePz;
 
         const propFn = resolveProp(sc.prop);
         const heroPose = {
           mood: !isPartner ? sc.mood : 'neutral',
-          turn: showPartner ? 0.24 : 0.08,
+          turn: isMoving ? sideDir * 0.45 : (showPartner ? 0.24 : 0.08),
           look: showPartner ? [0.4, 0] : [0, 0],
-          legs: sc.action === 'walk' || sc.action === 'run' ? sc.action : 'stand',
-          phase: t * (sc.action === 'run' ? 10 : 6),
+          legs: isMoving ? sc.action : (enterK < 0.92 ? 'walk' : 'stand'),
+          phase: t * (sc.action === 'run' ? 10 : 6.5),
           armL: sc.action === 'shrug' || sc.action === 'gasp' ? [68, 52] : [20, 22],
           armR: sc.action === 'point' ? [76, 26] : sc.action === 'wave' ? [118, 22] : [34, 48],
           holdR: !isPartner ? propFn : null,
