@@ -163,6 +163,7 @@ import { frameShot, camera, lightRig } from './core/engine.js';
 import * as WD from './core/world.js';
 import * as PR from './core/props.js';
 import * as WX from './core/worlds_extra.js';
+import * as WX_PROPS from './core/props_extra.js';
 import { Toon, PROPS, alive } from './core/toon.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -250,6 +251,20 @@ export function buildShots(E) {
       const coin = PR.giantNickel(0.72);
       coin.position.set(-2.2, 1.5, -4.2);
       w.scene.add(coin);
+      const bench = WX_PROPS.parkBench();
+      bench.position.set(-2.1, 0, -1.6);
+      bench.rotation.y = 0.35;
+      w.scene.add(bench);
+      const lamp = WX_PROPS.streetLamp();
+      lamp.position.set(2.1, 0, -2.1);
+      w.scene.add(lamp);
+      const car = WX_PROPS.carProp('#2563EB');
+      car.position.set(-2.8, 0, -6.4);
+      car.rotation.y = 0.12;
+      w.scene.add(car);
+      const plant = WX_PROPS.pottedPlant();
+      plant.position.set(1.6, 0, -1.1);
+      w.scene.add(plant);
       const cld = WD.clouds(w.scene, 6);
       const brd = WD.skyBirds(w.scene, 5);
       const origUpdate = w.update;

@@ -256,3 +256,64 @@ export function rocketProp() {
   };
   return g;
 }
+
+export function streetLamp() {
+  const g = new THREE.Group();
+  const iron = new THREE.MeshStandardMaterial({ color: '#1F2937', metalness: 0.65, roughness: 0.35 });
+  cyl(0.08, 0.14, 3.6, iron, 0, 1.8, 0, g, 10);
+  box(0.55, 0.08, 0.08, iron, 0.22, 3.55, 0, g);
+  const bulb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.18, 12, 10),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.4, 0.85) })
+  );
+  bulb.position.set(0.42, 3.4, 0);
+  g.add(bulb);
+  return g;
+}
+
+export function parkBench() {
+  const g = new THREE.Group();
+  const wood = mat({ color: '#8B5A2B', roughness: 0.78 });
+  const iron = new THREE.MeshStandardMaterial({ color: '#1F2937', metalness: 0.6, roughness: 0.4 });
+  box(1.75, 0.08, 0.55, wood, 0, 0.46, 0, g);
+  box(1.75, 0.48, 0.08, wood, 0, 0.78, -0.24, g);
+  [-0.72, 0.72].forEach((x) => {
+    box(0.08, 0.46, 0.48, iron, x, 0.23, 0, g);
+  });
+  return g;
+}
+
+export function carProp(col = '#E63946') {
+  const g = new THREE.Group();
+  const body = mat({ color: col, roughness: 0.35, metalness: 0.2 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#93C5FD', roughness: 0.15, metalness: 0.3 });
+  const wheelMat = mat({ color: '#111827', roughness: 0.85 });
+  box(2.8, 0.65, 1.35, body, 0, 0.52, 0, g);
+  box(1.5, 0.52, 1.18, glass, -0.1, 1.05, 0, g);
+  [[-0.85, 0.68], [0.85, 0.68], [-0.85, -0.68], [0.85, -0.68]].forEach(([x, z]) => {
+    const w = cyl(0.28, 0.28, 0.18, wheelMat, x, 0.28, z, g, 14);
+    w.rotation.x = Math.PI / 2;
+  });
+  return g;
+}
+
+export function pottedPlant() {
+  const g = new THREE.Group();
+  cyl(0.24, 0.18, 0.42, mat({ color: '#B45309', roughness: 0.8 }), 0, 0.21, 0, g, 12);
+  const leaf = mat({ color: '#16A34A', roughness: 0.7 });
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), leaf);
+    s.position.set(Math.cos(a) * 0.16, 0.58 + (i % 2) * 0.12, Math.sin(a) * 0.16);
+    s.castShadow = true;
+    g.add(s);
+  }
+  return g;
+}
+
+export function woodenCrate() {
+  const g = new THREE.Group();
+  const wood = mat({ color: '#A16207', roughness: 0.85 });
+  box(0.85, 0.85, 0.85, wood, 0, 0.425, 0, g);
+  return g;
+}
