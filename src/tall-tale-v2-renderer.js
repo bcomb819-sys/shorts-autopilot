@@ -243,12 +243,17 @@ export function buildShots(E) {
       PL.add(conv);
       w = { scene: PL, update(t) { conv.update(t, 1.4); } };
     } else {
-      w = WD.buildStreetWorld(E, { skyTop: '#2374DE', skyMid: '#7AC4F5', horizon: '#FCE4B4', fogCol: '#C9DFEE' });
-      const flag = WD.windFlag({ col: '#2E6FE4', h: 3.1, w: 1.15 });
+      w = WD.buildStreetWorld(E, { skyTop: '#1E78E8', skyMid: '#72C6FA', horizon: '#FFE5A8', fogCol: '#CDE6F5' });
+      const flag = WD.windFlag({ col: '#E63946', h: 3.3, w: 1.25 });
       flag.position.set(2.6, 0, -4.8);
       w.scene.add(flag);
+      const coin = PR.giantNickel(0.72);
+      coin.position.set(-2.2, 1.5, -4.2);
+      w.scene.add(coin);
+      const cld = WD.clouds(w.scene, 6);
+      const brd = WD.skyBirds(w.scene, 5);
       const origUpdate = w.update;
-      w.update = (t) => { origUpdate(t); flag.update(t); };
+      w.update = (t) => { origUpdate(t); flag.update(t); cld.update(t); brd.update(t); coin.rotation.y = t * 1.8; };
     }
     const hero = new Toon({ ...HERO_LOOK, extra: [...(HERO_LOOK.extra || [])] }, { height: 1.78 });
     const partner = new Toon({ ...PARTNER_LOOK, extra: [...(PARTNER_LOOK.extra || [])] }, { height: 1.82 });
@@ -274,52 +279,50 @@ export function buildShots(E) {
         w.update(t, k);
 
         const isPartner = sc.speaker === 'partner';
-        const showPartner = sc.shot === 'wide' || sc.shot === 'reaction' || isPartner;
+        const showPartner = true; // Keep both characters in the world so they actively interact
         w.partner.group.visible = showPartner;
 
-        const baseHx = showPartner ? -0.78 : 0.0;
-        const basePx = 0.82;
+        const baseHx = -0.72;
+        const basePx = 0.72;
         const baseHz = 0.25;
-        const basePz = 0.15;
+        const basePz = 0.18;
 
-        // Real 3D spatial movement so characters walk/move across the set instead of staying fixed in place
+        // Interactive 3D spatial movement: characters walk toward each other, face each other, and react
         const isMoving = sc.action === 'walk' || sc.action === 'run';
-        const enterK = Math.min(1, k * 2.2);
+        const enterK = Math.min(1, k * 2.0);
         const sideDir = idx % 2 === 0 ? 1 : -1;
         const hx = isMoving
-          ? lerp(baseHx - sideDir * 1.4, baseHx + sideDir * 0.9, ek)
-          : lerp(baseHx - sideDir * 0.55, baseHx, eo(enterK)) + Math.sin(t * 1.2) * 0.08;
+          ? lerp(baseHx - sideDir * 1.3, baseHx + 0.25, ek)
+          : lerp(baseHx - 0.65, baseHx + 0.12, eo(enterK)) + Math.sin(t * 1.3) * 0.08;
         const hz = isMoving
-          ? lerp(baseHz + 0.8, baseHz - 0.5, ek)
+          ? lerp(baseHz + 0.7, baseHz - 0.35, ek)
           : baseHz + Math.cos(t * 0.9) * 0.06;
-        const px = showPartner
-          ? lerp(basePx + sideDir * 0.45, basePx, eo(enterK)) - Math.sin(t * 1.1) * 0.06
-          : basePx;
-        const pz = basePz;
+        const px = lerp(basePx + 0.65, basePx - 0.12, eo(enterK)) - Math.sin(t * 1.1) * 0.08;
+        const pz = basePz + Math.sin(t * 0.8) * 0.05;
 
         const propFn = resolveProp(sc.prop);
         const heroPose = {
-          mood: !isPartner ? sc.mood : 'neutral',
-          turn: isMoving ? sideDir * 0.45 : (showPartner ? 0.24 : 0.08),
-          look: showPartner ? [0.4, 0] : [0, 0],
+          mood: !isPartner ? sc.mood : (sc.mood === 'shock' ? 'shock' : 'happy'),
+          turn: 0.32, // Face toward partner
+          look: [0.55, 0],
           legs: isMoving ? sc.action : (enterK < 0.92 ? 'walk' : 'stand'),
           phase: t * (sc.action === 'run' ? 10 : 6.5),
-          armL: sc.action === 'shrug' || sc.action === 'gasp' ? [68, 52] : [20, 22],
-          armR: sc.action === 'point' ? [76, 26] : sc.action === 'wave' ? [118, 22] : [34, 48],
+          armL: sc.action === 'shrug' || sc.action === 'gasp' ? [68, 52] : [22, 24],
+          armR: sc.action === 'point' ? [82, 28] : sc.action === 'wave' ? [118, 22] : [48, 52],
           holdR: !isPartner ? propFn : null,
         };
         w.hero.at(hx, 0, hz).set(alive(heroPose, t, { talking: !isPartner, seed: idx + 1 }));
 
-        if (showPartner) {
-          w.partner.at(px, 0, pz).set(alive({
-            mood: isPartner ? sc.mood : 'neutral',
-            turn: -0.24,
-            look: [-0.4, 0],
-            armL: [22, 24],
-            armR: isPartner ? [62, 34] : [18, 20],
-            holdR: isPartner ? propFn : null,
-          }, t, { talking: isPartner, seed: idx + 7 }));
-        }
+        w.partner.at(px, 0, pz).set(alive({
+          mood: isPartner ? sc.mood : (sc.action === 'point' ? 'shock' : 'smug'),
+          turn: -0.32, // Face toward hero
+          look: [-0.55, 0],
+          legs: enterK < 0.9 ? 'walk' : 'stand',
+          phase: t * 6.0,
+          armL: !isPartner ? [42, 38] : [24, 24],
+          armR: isPartner ? [72, 34] : [32, 28],
+          holdR: isPartner ? propFn : null,
+        }, t, { talking: isPartner, seed: idx + 7 }));
 
         // Smooth directed camera per shot type
         const side = idx % 2 === 0 ? 1 : -1;
