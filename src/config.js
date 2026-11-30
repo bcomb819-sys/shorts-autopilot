@@ -65,7 +65,7 @@ export const DEFAULT_SETTINGS = {
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   geminiModel: process.env.GEMINI_MODEL || 'gemini-flash-lite-latest',
   storySource: 'auto',       // auto (Ollama -> Gemini -> Unused Bank) | ollama | gemini | bank
-  nicheTopics: 'entertainment, situational comedy, funny true stories, and fascinating history facts (no finance or business)',
+  nicheTopics: 'entertainment, funny comedy, survival facts, and history facts (no finance or business)',
   uploadThumbnail: true,     // Uploads 9:16 vertical 1080x1920 cover.jpg via thumbnails.set AFTER YouTube finishes processing the Short
   bakeVerticalCover: true,   // Also prepends 0.20s of 1080x1920 cover.jpg on frame 0 as a mobile-app fallback
   ntfyTopic: process.env.NTFY_TOPIC || 'storybyte-boss-701927', // Instant $0 phone push alert topic (ntfy app)
