@@ -8,7 +8,7 @@ import { addLog, getJob, getState, markStoryUsed, nextStyleId, upsertJob } from 
 import { generateUniqueStory } from './story-engine.js';
 import { generateThumbnails } from './thumbnail.js';
 import { sendUploadNotification } from './notify.js';
-import { renderStudioV6Short } from './studio-v6-renderer.js';
+import { renderTallTaleV2Short } from './tall-tale-v2-renderer.js';
 import { isYouTubeConnected, uploadShort } from './youtube.js';
 
 function runCmd(bin, args, { cwd, env = {}, timeoutMs = 420_000 } = {}) {
@@ -38,9 +38,9 @@ function copyDir(src, dst) {
   fs.cpSync(src, dst, { recursive: true, force: true });
 }
 
-export async function runShortPipeline({ style = null, upload = true, forceSource = null, draft = null, publishAt = null } = {}) {
+export async function runShortPipeline({ style = null, upload = true, forceSource = null, draft = null, publishAt = null, customStory = null } = {}) {
   const st = getState();
-  const chosenStyle = style || nextStyleId();
+  const chosenStyle = style || customStory?.style || nextStyleId();
   const styleMeta = ALL_STYLES.find((s) => s.id === chosenStyle) || ALL_STYLES[0];
   const jobId = `${Date.now().toString(36)}-${chosenStyle}`;
   const projDir = path.join(JOBS_DIR, jobId);
@@ -50,16 +50,20 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
     style: chosenStyle,
     styleName: styleMeta.name,
     status: 'generating_story',
-    stage: 'Generating unique story...',
+    stageNumber: 1,
+    stageTotal: 12,
+    stage: 'Stage 1/12: Script generation...',
     projDir,
     publishAt: publishAt || null,
   });
   addLog('INFO', `Starting automated ${styleMeta.name} pipeline${publishAt ? ` (scheduled for ${publishAt})` : ''}`, jobId);
 
   try {
-    // 1. Strictly unique 60-second animated mini-movie blueprint (Ollama -> Gemini -> Unused Bank)
-    const { story, generatedBy } = await generateUniqueStory(chosenStyle, { forceSource });
-    markStoryUsed(story.key, story.title, story);
+    // Stage 1: Script generation (Custom Story -> Ollama -> Gemini -> Unused Bank)
+    const { story, generatedBy } = customStory
+      ? { story: customStory, generatedBy: 'custom' }
+      : await generateUniqueStory(chosenStyle, { forceSource });
+    if (!customStory) markStoryUsed(story.key, story.title, story);
     upsertJob({
       id: jobId,
       title: story.title,
@@ -70,7 +74,8 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
       tags: story.tags,
       categoryId: story.categoryId,
       generatedBy,
-      stage: 'Scaffolding project & compiling shots...',
+      stageNumber: 2,
+      stage: 'Stage 2/12: Scene breakdown...',
       status: 'scaffolding',
     });
     addLog('INFO', `Story ready (${generatedBy}, ${story.genre || chosenStyle}, ${story.wordCount || '?'}w): "${story.title}"`, jobId);
@@ -83,27 +88,31 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
     let targetFps = 30;
 
     if (story.style === 'tall-tale') {
-      // PRIMARY RicksClips3000-style Version 6 Studio Engine (Three.js + Remotion + calibrated V6 light/ink)
+      // Tall Tale 3D v2 Engine (Three.js 3D worlds + 2D chibi toons + Kokoro + Whisper + Headless Chrome + FFmpeg)
       fs.mkdirSync(path.join(projDir, 'renders'), { recursive: true });
-      upsertJob({ id: jobId, status: 'rendering', stage: 'Rendering RicksClips3000 V6 3D toon Short (Remotion + Three.js)...' });
-      const v6 = await renderStudioV6Short({
+      upsertJob({ id: jobId, status: 'rendering', stageNumber: 2, stage: 'Stage 2/12: Scene breakdown...' });
+      const v2 = await renderTallTaleV2Short({
         story,
-        outDir: path.join(projDir, 'renders'),
+        projDir,
         draft: useDraft,
         log: (msg) => addLog('INFO', msg, jobId),
+        onStage: (num, label) => {
+          upsertJob({ id: jobId, status: num >= 10 ? 'rendering' : 'processing', stageNumber: num, stage: `Stage ${num}/12: ${label}` });
+        },
       });
-      rawVideoPath = v6.rawVideoPath;
-      upsertJob({ id: jobId, status: 'thumbnail', stage: 'Creating vertical 1080x1920 Shorts cover thumbnail...' });
+      rawVideoPath = v2.rawVideoPath;
+      rawDur = v2.durationSec || 45;
+      upsertJob({ id: jobId, status: 'thumbnail', stageNumber: 10, stage: 'Stage 10/12: Creating 9:16 Shorts cover thumbnail...' });
       const thumbs = await generateThumbnails({
-        heroFramePath: v6.heroFramePath,
-        hookText: story.hookText,
+        heroFramePath: v2.heroFramePath,
+        hookText: story.hookText || story.title,
         title: story.title,
         style: story.style,
         outDir: path.join(projDir, 'renders'),
       });
       coverPath = thumbs.coverPath;
       thumbPath = thumbs.thumbPath;
-      upsertJob({ id: jobId, coverPath, thumbPath });
+      upsertJob({ id: jobId, coverPath, thumbPath, qcReport: v2.qcReport });
       targetFps = 30;
     } else {
       // 2. Scaffold style example into project directory
@@ -215,41 +224,64 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
 
     let videoPath = rawVideoPath;
 
-    // 8b. Enforce EXACT 60.00-second YouTube Shorts master (1080x1920 9:16, high-bitrate H.264, stereo AAC)
+    // 8b. Final 9:16 1080x1920 master pass (never freeze/pad long silence onto natural-length v2 videos)
     const coveredPath = path.join(projDir, 'renders', 'short.mp4');
     const useCover = st.settings.bakeVerticalCover !== false && fs.existsSync(coverPath);
-    try {
-      const ffArgs = useCover
-        ? [
-            '-y', '-v', 'error',
-            '-loop', '1', '-t', '0.04', '-framerate', String(targetFps), '-i', coverPath,
-            '-f', 'lavfi', '-t', '0.04', '-i', 'anullsrc=r=48000:cl=stereo',
-            '-i', rawVideoPath,
-            '-filter_complex',
-            `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[cv];[2:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[vc][ac];[vc]tpad=stop_mode=clone:stop_duration=3[v];[ac]apad=whole_dur=60[a]`,
-            '-map', '[v]', '-map', '[a]',
-            '-t', '60.000',
-            '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
-            '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
-            coveredPath,
-          ]
-        : [
-            '-y', '-v', 'error',
-            '-i', rawVideoPath,
-            '-filter_complex',
-            `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p,tpad=stop_mode=clone:stop_duration=3[v];[0:a]apad=whole_dur=60[a]`,
-            '-map', '[v]', '-map', '[a]',
-            '-t', '60.000',
-            '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
-            '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
-            coveredPath,
-          ];
-      await runCmd('ffmpeg', ffArgs, { cwd: projDir, timeoutMs: 300_000 });
-      if (fs.existsSync(coveredPath) && fs.statSync(coveredPath).size > 100_000) {
-        videoPath = coveredPath;
+    if (useCover && story.style === 'tall-tale') {
+      try {
+        const ffArgs = [
+          '-y', '-v', 'error',
+          '-loop', '1', '-t', '0.04', '-framerate', String(targetFps), '-i', coverPath,
+          '-f', 'lavfi', '-t', '0.04', '-i', 'anullsrc=r=48000:cl=stereo',
+          '-i', rawVideoPath,
+          '-filter_complex',
+          `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[cv];[2:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[v][a]`,
+          '-map', '[v]', '-map', '[a]',
+          '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+          '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
+          coveredPath,
+        ];
+        await runCmd('ffmpeg', ffArgs, { cwd: projDir, timeoutMs: 300_000 });
+        if (fs.existsSync(coveredPath) && fs.statSync(coveredPath).size > 100_000) {
+          videoPath = coveredPath;
+        }
+      } catch (err) {
+        addLog('WARN', `Cover master pass warning (using raw 9:16 MP4): ${err.message}`, jobId);
       }
-    } catch (err) {
-      addLog('WARN', `Exact-60s master pass warning (using raw 9:16 MP4): ${err.message}`, jobId);
+    } else if (story.style !== 'tall-tale') {
+      try {
+        const ffArgs = useCover
+          ? [
+              '-y', '-v', 'error',
+              '-loop', '1', '-t', '0.04', '-framerate', String(targetFps), '-i', coverPath,
+              '-f', 'lavfi', '-t', '0.04', '-i', 'anullsrc=r=48000:cl=stereo',
+              '-i', rawVideoPath,
+              '-filter_complex',
+              `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[cv];[2:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p[mv];[cv][1:a][mv][2:a]concat=n=2:v=1:a=1[vc][ac];[vc]tpad=stop_mode=clone:stop_duration=3[v];[ac]apad=whole_dur=60[a]`,
+              '-map', '[v]', '-map', '[a]',
+              '-t', '60.000',
+              '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+              '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
+              coveredPath,
+            ]
+          : [
+              '-y', '-v', 'error',
+              '-i', rawVideoPath,
+              '-filter_complex',
+              `[0:v]scale=1080:1920:flags=lanczos,setsar=1,fps=${targetFps},format=yuv420p,tpad=stop_mode=clone:stop_duration=3[v];[0:a]apad=whole_dur=60[a]`,
+              '-map', '[v]', '-map', '[a]',
+              '-t', '60.000',
+              '-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-profile:v', 'high', '-level', '4.2', '-pix_fmt', 'yuv420p',
+              '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart',
+              coveredPath,
+            ];
+        await runCmd('ffmpeg', ffArgs, { cwd: projDir, timeoutMs: 300_000 });
+        if (fs.existsSync(coveredPath) && fs.statSync(coveredPath).size > 100_000) {
+          videoPath = coveredPath;
+        }
+      } catch (err) {
+        addLog('WARN', `Exact-60s master pass warning (using raw 9:16 MP4): ${err.message}`, jobId);
+      }
     }
 
     const sizeMb = +(fs.statSync(videoPath).size / (1024 * 1024)).toFixed(2);
@@ -266,7 +298,8 @@ export async function runShortPipeline({ style = null, upload = true, forceSourc
       sizeMb,
       durationSec,
       status: 'rendered',
-      stage: `Rendered (${durationSec.toFixed(1)}s, ${sizeMb} MB)`,
+      stageNumber: 12,
+      stage: `Stage 12/12: Final export ready (${durationSec.toFixed(1)}s, ${sizeMb} MB)`,
     });
     addLog('INFO', `Rendered "${story.title}" (${durationSec.toFixed(1)}s, ${sizeMb} MB)`, jobId);
 

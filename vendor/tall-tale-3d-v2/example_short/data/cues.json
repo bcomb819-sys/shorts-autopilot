@@ -1,0 +1,50 @@
+{
+ "duration": 43.019,
+ "cues": [
+  {
+   "t": 0.15,
+   "type": "bell"
+  },
+  {
+   "t": 0.8,
+   "type": "whoosh"
+  },
+  {
+   "t": 4.187,
+   "type": "coin_drop",
+   "dur": 0.7
+  },
+  {
+   "t": 7.828,
+   "type": "whoosh"
+  },
+  {
+   "t": 14.627,
+   "type": "cash_register"
+  },
+  {
+   "t": 17.55,
+   "type": "whoosh"
+  },
+  {
+   "t": 21.168,
+   "type": "pop"
+  },
+  {
+   "t": 24.194,
+   "type": "slam"
+  },
+  {
+   "t": 28.208,
+   "type": "pop"
+  },
+  {
+   "t": 31.045,
+   "type": "thud"
+  },
+  {
+   "t": 34.969,
+   "type": "ding"
+  }
+ ]
+}

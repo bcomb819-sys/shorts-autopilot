@@ -1,0 +1,79 @@
+{
+ "duration": 43.019,
+ "voice": "blend:am_puck=0.55,bm_fable=0.25,af_bella=0.20",
+ "speed": 1.0,
+ "lines": [
+  {
+   "i": 0,
+   "text": "Imagine if one soda stayed five cents for seventy straight years.",
+   "start": 0.22,
+   "end": 3.917
+  },
+  {
+   "i": 1,
+   "text": "Not even two world wars could make Coca-Cola raise its price.",
+   "start": 4.097,
+   "end": 7.658
+  },
+  {
+   "i": 2,
+   "text": "Wait, how did one nickel survive decades of rising prices?",
+   "start": 7.838,
+   "end": 11.352
+  },
+  {
+   "i": 3,
+   "text": "First, back in eighteen ninety-nine, two lawyers walked in",
+   "start": 11.592,
+   "end": 14.467
+  },
+  {
+   "i": 4,
+   "text": "and bought bottling rights for just one dollar forever.",
+   "start": 14.647,
+   "end": 17.37
+  },
+  {
+   "i": 5,
+   "text": "Bottlers flooded America with millions of five-cent bottles",
+   "start": 17.55,
+   "end": 20.968
+  },
+  {
+   "i": 6,
+   "text": "and locked every vending machine to accept one coin.",
+   "start": 21.148,
+   "end": 23.974
+  },
+  {
+   "i": 7,
+   "text": "By nineteen fifty-three, rising sugar costs crushed their profits,",
+   "start": 24.194,
+   "end": 27.978
+  },
+  {
+   "i": 8,
+   "text": "so Coke begged the president for a seven-cent coin!",
+   "start": 28.158,
+   "end": 30.885
+  },
+  {
+   "i": 9,
+   "text": "Without a coin in between, jumping to ten cents doubled the price.",
+   "start": 31.065,
+   "end": 34.709
+  },
+  {
+   "i": 10,
+   "text": "Too scared of losing buyers, Coke swallowed the loss",
+   "start": 34.929,
+   "end": 37.657
+  },
+  {
+   "i": 11,
+   "text": "until nineteen fifty-nine, making a five-cent bottle an American legend.",
+   "start": 37.837,
+   "end": 42.239
+  }
+ ]
+}

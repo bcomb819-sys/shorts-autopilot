@@ -1,0 +1,53 @@
+{
+  "title": "Why Coca-Cola Cost Five Cents for 70 Years",
+  "voice": "blend:am_puck=0.55,bm_fable=0.25,af_bella=0.20",
+  "speed": 1.0,
+  "lead": 0.22,
+  "outro": 0.78,
+  "gap": 0.18,
+  "music": "none",
+  "sources": [
+    "NPR Planet Money, 'Why Coke Cost A Nickel For 70 Years': From 1886 to 1959 a 6.5oz bottle of Coca-Cola sold for 5 cents across America due to the 1899 $1 perpetual bottling contract, millions of single-nickel vending machines, and a 1950s inflation squeeze where no single U.S. coin sat between 5 cents and 10 cents."
+  ],
+  "lines": [
+    {
+      "text": "Imagine if one soda stayed five cents for seventy straight years."
+    },
+    {
+      "text": "Not even two world wars could make Coca-Cola raise its price."
+    },
+    {
+      "text": "Wait, how did one nickel survive decades of rising prices?",
+      "gap": 0.24
+    },
+    {
+      "text": "First, back in eighteen ninety-nine, two lawyers walked in"
+    },
+    {
+      "text": "and bought bottling rights for just one dollar forever."
+    },
+    {
+      "text": "Bottlers flooded America with millions of five-cent bottles"
+    },
+    {
+      "text": "and locked every vending machine to accept one coin.",
+      "gap": 0.22
+    },
+    {
+      "text": "By nineteen fifty-three, rising sugar costs crushed their profits,"
+    },
+    {
+      "text": "so Coke begged the president for a seven-cent coin!"
+    },
+    {
+      "text": "Without a coin in between, jumping to ten cents doubled the price.",
+      "gap": 0.22
+    },
+    {
+      "text": "Too scared of losing buyers, Coke swallowed the loss"
+    },
+    {
+      "text": "until nineteen fifty-nine, making a five-cent bottle an American legend."
+    }
+  ]
+}
