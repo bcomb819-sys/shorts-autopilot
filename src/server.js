@@ -6,7 +6,7 @@ import path from 'node:path';
 import { ALL_STYLES, APP_ROOT, CHROME_BIN, HOST, PORT, PYTHON_BIN } from './config.js';
 import { uploadJobToYouTube } from './pipeline.js';
 import { enqueueRun, isBusy, queueLength, scheduleNext, startScheduler, triggerAutopilotToggle } from './scheduler.js';
-import { addLog, getAccounts, getActiveAccount, getJob, getState, removeAccount, setActiveAccount, todayStats, updateSettings, updateYouTube, upsertJob } from './store.js';
+import { addLog, deleteJob, getAccounts, getActiveAccount, getJob, getState, removeAccount, setActiveAccount, todayStats, updateSettings, updateYouTube, upsertJob } from './store.js';
 import { checkOllamaStatus, offlineBankSummary } from './story-engine.js';
 import { sendUploadNotification } from './notify.js';
 import { attachCoverThumbnail, exchangeCode, getAuthUrl, isYouTubeConnected, redirectUri, refreshAccountInfo } from './youtube.js';
@@ -270,6 +270,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && uploadMatch) {
       const job = await uploadJobToYouTube(decodeURIComponent(uploadMatch[1]));
       return sendJson(res, 200, { ok: true, job });
+    }
+
+    // ── API: Delete a job & its local project folder ──
+    const deleteMatch = pathname.match(/^\/api\/jobs\/([^/]+)$/);
+    if (req.method === 'DELETE' && deleteMatch) {
+      const id = decodeURIComponent(deleteMatch[1]);
+      const removed = deleteJob(id);
+      if (!removed) return sendJson(res, 404, { error: 'Job not found' });
+      if (removed.projDir && fs.existsSync(removed.projDir)) {
+        try { fs.rmSync(removed.projDir, { recursive: true, force: true }); } catch {}
+      }
+      addLog('INFO', `Deleted job "${removed.title || id}"`, id);
+      return sendJson(res, 200, { ok: true, id });
     }
 
     // ── API: Attach 9:16 Cover Thumbnail to a manually uploaded YouTube Short (only 50 API units!) ──

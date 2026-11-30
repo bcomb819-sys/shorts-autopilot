@@ -215,7 +215,7 @@ function render(st) {
           <div class="hint">${j.stage || ''}${j.error ? ` — <span style="color:var(--red)">${j.error}</span>` : ''}</div>
           ${j.description ? `<div class="job-desc">${j.description}</div>` : ''}
           ${tagsText ? `<div class="job-tags">${tagsText}</div>` : ''}
-          <div class="job-actions">${manualKit}${ytLink}</div>
+          <div class="job-actions">${manualKit}${ytLink}<button class="btn ghost" onclick="deleteJobItem('${j.id}')" style="color:var(--red);border-color:rgba(239,68,68,0.35)">🗑 Delete</button></div>
         </div>
       </div>`;
     }).join('');
@@ -487,3 +487,13 @@ setInterval(() => {
     $('countdownBox').textContent = fmtCountdown(latestState.settings.nextRunAt);
   }
 }, 1000);
+
+window.deleteJobItem = async (id) => {
+  if (!confirm('Delete this video from the dashboard?')) return;
+  try {
+    await api(`/api/jobs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    await refresh();
+  } catch (e) {
+    alert(e.message);
+  }
+};
