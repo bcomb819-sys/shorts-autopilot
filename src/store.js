@@ -255,6 +255,14 @@ export function getJob(id) {
   return state.jobs.find((j) => j.id === id);
 }
 
+export function deleteJob(id) {
+  const idx = state.jobs.findIndex((j) => j.id === id);
+  if (idx === -1) return null;
+  const [removed] = state.jobs.splice(idx, 1);
+  saveState();
+  return removed;
+}
+
 function mergeStoryMemory(a, b) {
   const map = new Map();
   for (const list of [a, b]) {
