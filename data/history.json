@@ -1,5 +1,5 @@
 {
-  "styleCursor": 13,
+  "styleCursor": 14,
   "styleBag": [],
   "lastStyleId": "tall-tale",
   "lastGenre": "unexpected-kindness",
@@ -24,7 +24,8 @@
     "mm-5caad091daaf",
     "mm-1a1fe12f0f39",
     "mm-e16924a2e714",
-    "mm-a3fa9a2eae3d"
+    "mm-a3fa9a2eae3d",
+    "doc60-01"
   ],
   "usedTitles": [
     "The Con Man Who Sold the Eiffel Tower Twice",
@@ -42,7 +43,8 @@
     "The Wrong Painting Worth Millions",
     "The Infinite Hammer Glitch",
     "The Ski-Lodge Cocoa Catastrophe",
-    "The Stolen Cartography Mystery"
+    "The Stolen Cartography Mystery",
+    "The Lighthouse That Kept Shining"
   ],
   "storyMemory": [
     {
@@ -147,6 +149,33 @@
       "fingerprint": "archive maps braille restoration kindness library secrets",
       "style": "tall-tale",
       "createdAt": "2026-11-29T15:05:17.215Z"
+    },
+    {
+      "id": "doc60-01",
+      "title": "The Lighthouse That Kept Shining",
+      "opening": "Three experienced lighthouse keepers vanished completely on a lonely Scottish island.",
+      "openingScene": "street",
+      "scenesUsed": [
+        "street",
+        "meadow",
+        "office",
+        "gallery",
+        "sunset"
+      ],
+      "genre": "Mysterious real-life incidents",
+      "summary": "In December nineteen hundred, a relief ship arrived at the Flannan Isles Lighthouse to find zero crew members. The dining table was set, one coat remained behind, and the warning lamp was still burning brightly.",
+      "characters": [
+        "James (Keepers Supervisor)",
+        "Captain (Relief Ship Captain)"
+      ],
+      "setting": "Flannan Isles Lighthouse, Eilean Mor, Scotland, December nineteen hundred",
+      "conflict": "Three experienced keepers disappeared without a single trace during a routine shift.",
+      "events": [],
+      "twist": "The heavy iron entrance gate was firmly bolted from the inside while everyone was gone.",
+      "ending": "Their ultimate fate remains one of maritime history's most baffling unsolved mysteries.",
+      "fingerprint": "flannan isles lighthouse scotland disappearance nineteen hundred mysterious real life incidents",
+      "style": "tall-tale",
+      "createdAt": "2026-11-30T11:13:02.618Z"
     }
   ]
 }
