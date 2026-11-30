@@ -646,18 +646,22 @@ export async function renderStudioV6Short({ story, outDir, draft = false, log = 
   }
 
   // 5. Render hero frame still + full 60s MP4 with --bundle-cache=false & --overwrite (ZERO frame reuse!)
-  const compId = draft ? 'Preview' : 'Video';
-  const glFlag = process.env.SOFTWARE_GL ? '--gl=swangle' : '--gl=angle';
-  const concFlag = process.env.SOFTWARE_GL ? '--concurrency=2' : '--concurrency=4';
+  // On CPU-only cloud runners (SOFTWARE_GL=1), render Preview (540x960, 4x fewer pixels -> ~8-12 min)
+  // with --concurrency=4 + JPEG frames, then pipeline.js Lanczos-upscales cleanly to 1080x1920 Shorts master.
+  const isCpuCloud = Boolean(process.env.SOFTWARE_GL);
+  const compId = (draft || isCpuCloud) ? 'Preview' : 'Video';
+  const heroCompId = draft ? 'Preview' : 'Video';
+  const glFlag = isCpuCloud ? '--gl=swangle' : '--gl=angle';
+  const concFlag = '--concurrency=4';
   const remEnv = { VIDEO: AUTO_ID, REMOTION_LOOK: 'lite' };
 
   const heroFramePath = path.join(outDir, 'hero.png');
-  log(`Capturing fresh Studio-V6 hero frame (${compId})...`);
-  await runCmd(remotionBin, ['still', 'src/index.ts', compId, heroFramePath, '--frame=75', glFlag, '--bundle-cache=false', '--overwrite'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 300_000 });
+  log(`Capturing fresh Studio-V6 hero frame (${heroCompId})...`);
+  await runCmd(remotionBin, ['still', 'src/index.ts', heroCompId, heroFramePath, '--frame=75', glFlag, '--bundle-cache=false', '--overwrite'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 300_000 });
 
   const rawVideoPath = path.join(outDir, 'video.mp4');
   log(`Rendering fresh Studio-V6 MP4 (${compId}, ${glFlag}, ${concFlag}, cache-busted)...`);
-  await runCmd(remotionBin, ['render', 'src/index.ts', compId, rawVideoPath, glFlag, concFlag, '--crf=16', '--bundle-cache=false', '--overwrite'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 3_000_000 });
+  await runCmd(remotionBin, ['render', 'src/index.ts', compId, rawVideoPath, glFlag, concFlag, '--image-format=jpeg', '--jpeg-quality=92', '--crf=16', '--bundle-cache=false', '--overwrite'], { cwd: STUDIO_DIR, env: remEnv, timeoutMs: 3_000_000 });
 
   // 6. Automated Final Video Quality, dHash Frame-Reuse & Vision Match Validation
   const validation = await validateRenderedVideo({ videoPath: rawVideoPath, storyboard, log });
